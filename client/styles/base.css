@@ -10,9 +10,9 @@
   --ink: light-dark(#0d0d0d, #f4f4f4);
   --soft-ink: light-dark(#636363, #a3a3a3);
   --error: light-dark(#b3261e, #ff9a90);
-  --navigation-height: 72px;
-  --top-bar-height: 80px;
-  --side-space: 56px;
+  --navigation-height: 52px;
+  --top-bar-height: 60px;
+  --side-space: 40px;
   --panel-width: 420px;
 }
 * { box-sizing: border-box; }
