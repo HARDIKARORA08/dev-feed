@@ -4,6 +4,7 @@ import { sourceReaders } from './source-readers.js';
 import { detectTopics, estimateDepth, distinctiveWords } from '../recommendations/detect-topics.js';
 import { estimateQuality } from '../recommendations/estimate-quality.js';
 import { TOPIC } from '../recommendations/topics.js';
+import { isAboutTech, isNotNews } from '../news/is-tech-news.js';
 import { isEnglish } from './detect-english.js';
 import { findCoverImage, findFeedLink, parseFeed, safeUrl } from './parse-rss.js';
 import { downloadPage } from './download-page.js';
@@ -13,6 +14,11 @@ import { purgeDeletedNotes } from '../database/note-queries.js';
 
 const HALF_HOUR = 30 * 6e4, DAY = 864e5;
 const LINK_SITES = new Set(['hn', 'hnbest', 'hnvideos', 'hnsearch', 'hnclassic']);
+const NEWS_TYPES = new Set(['news', 'generalnews', 'hnnews', 'newprojects']);
+// These also carry stories that have nothing to do with tech.
+const MIXED_NEWS = new Set(['generalnews', 'hnnews']);
+// The collection only changes with the app, and the month before last month hardly changes at all.
+const readsOnceADay = (s) => s.type === 'collection' || (s.type === 'hnnews' && s.ref === 'before');
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Gives every form of the same address one spelling. */
@@ -37,6 +43,8 @@ export function prepareItem(raw, source, now = Date.now()) {
   // Video descriptions soon turn into links and sponsors, so only the opening counts.
   const summary = raw.summary || '', opening = videoId ? summary.slice(0, 200) : summary;
   const mentioned = raw.topics ? {} : detectTopics(title, opening, raw.tags), fromLinkSite = LINK_SITES.has(source.type);
+  if (NEWS_TYPES.has(source.type) && isNotNews(title, now)) return null;
+  if (MIXED_NEWS.has(source.type) && !isAboutTech(title, summary, raw.tags)) return null;
   // General link sites carry stories that aren't about tech.
   if (fromLinkSite && !Object.keys(mentioned).length) return null;
   // An outage notice is only worth something on the day itself.
@@ -99,10 +107,9 @@ export async function createSourceRefresher(db, { download = downloadPage, log =
 
   let running = null;
   async function refreshDue(force) {
-    // The collection only changes with the app, so it isn't read every time.
-    const due = (await sources.findSourcesReadBefore(db, Date.now() - (force ? 6e4 : HALF_HOUR))).filter((s) => s.type !== 'collection' || s.error || Date.now() - s.fetched > DAY);
+    const due = (await sources.findSourcesReadBefore(db, Date.now() - (force ? 6e4 : HALF_HOUR))).filter((s) => !readsOnceADay(s) || s.error || Date.now() - s.fetched > DAY);
     let added = 0;
-    const lane = async (queue, wait = 0) => { for (let s; (s = queue.shift());) { added += await readSource(s); if (wait && queue.length) await pause(wait); } };
+    const lane = async (queue, wait = 0) => { for (let s; (s = queue.shift());) { const found = await readSource(s); added += found; if (wait && queue.length) await pause(wait); } };
     // arXiv and DEV limit how fast one client may ask, so each gets a slow lane of its own.
     const only = (type) => due.filter((s) => s.type === type), quick = due.filter((s) => !['arxiv', 'devto'].includes(s.type));
     await Promise.all([lane(only('arxiv'), 3000), lane(only('devto'), 1500), ...Array.from({ length: 5 }, () => lane(quick))]);

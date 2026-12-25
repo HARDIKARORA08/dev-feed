@@ -38,7 +38,8 @@ export function buildProfile(prefs, events, now = Date.now()) {
 
 const noise = (a, b) => { let x = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 1, 0xc2b2ae35); x ^= x >>> 13; x = Math.imul(x, 0x5bd1e995); return ((x ^ (x >>> 15)) >>> 0) / 2 ** 32; };
 
-export function scoreItem(item, p, { now = Date.now(), rarity = {}, seen = 0 } = {}) {
+/** How well an item fits one person: their stated topics (relevance) and what they did before (behaviour). */
+export function matchProfile(item, p, rarity = {}) {
   const entries = Object.entries(item.topics);
   let relevance = 0, learned = 0, best = null, bestV = 0, mass = 0;
   for (const [t, w] of entries) {
@@ -58,6 +59,11 @@ export function scoreItem(item, p, { now = Date.now(), rarity = {}, seen = 0 } =
   }
   const src = item.sources.length ? Math.max(...item.sources.map((s) => p.sources[s] || 0)) : 0;
   const behaviour = 0.5 * Math.tanh(learned / (6 * Math.max(1, mass))) + 0.25 * Math.tanh(wordScore / 8) + 0.25 * Math.tanh(src / 10);
+  return { relevance, behaviour, best, src, topWord: topV > 0.8 ? topWord : null };
+}
+
+export function scoreItem(item, p, { now = Date.now(), rarity = {}, seen = 0 } = {}) {
+  const { relevance, behaviour, best, src, topWord } = matchProfile(item, p, rarity);
 
   // In a topic you already know, only shallow items lose. In one you are learning, a moderate depth is fine too.
   const target = best && p.learn.has(best) && !p.know.has(best) ? p.depth * 0.85 : p.depth;
@@ -75,7 +81,7 @@ export function scoreItem(item, p, { now = Date.now(), rarity = {}, seen = 0 } =
   if (relevance < 0.2 && behaviour < 0.1) score *= item.quality > 0.9 ? 0.85 : 0.6;
   score *= 0.88 ** Math.min(seen, 8);
 
-  return { score, best, why: reason(item, p, { best, topWord: topV > 0.8 ? topWord : null, src, relevance, depth }) };
+  return { score, best, why: reason(item, p, { best, topWord, src, relevance, depth }) };
 }
 
 function reason(item, p, { best, topWord, src, relevance, depth }) {

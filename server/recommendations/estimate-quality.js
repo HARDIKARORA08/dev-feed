@@ -12,6 +12,8 @@ export function estimateQuality(source, points = 0) {
   // Anyone can post on DEV and arXiv, so an item there has to earn its place.
   if (source.type === 'devto') return 0.1 + 0.6 * between(points, 5, 500);
   if (source.type === 'arxiv') return 0.25;
+  // News is judged on its own page. A story only enters the main feed when another source vouches for it.
+  if (['news', 'generalnews', 'newprojects'].includes(source.type)) return 0.3;
   // Blogs and channels were picked by hand. The ones that go deeper count for more.
   return 0.4 + 0.35 * source.depth;
 }

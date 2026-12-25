@@ -1,6 +1,7 @@
 // One reader for each kind of source. Every reader returns {title?, items: [{url, title, summary, published, ...}]}.
 import { readFile } from 'node:fs/promises';
 import { parseFeed, safeUrl, stripHtml, decode } from './parse-rss.js';
+import { isUnwantedProject } from '../news/is-tech-news.js';
 
 const hnItem = (h) => ({
   url: safeUrl(h.url || `https://news.ycombinator.com/item?id=${h.objectID}`),
@@ -10,6 +11,15 @@ const hnItem = (h) => ({
 const HN = 'https://hn.algolia.com/api/v1/';
 const COLLECTION = new URL('../collection/', import.meta.url);
 const days = (n) => Math.floor(Date.now() / 1000) - n * 86400;
+// Which stories the News page takes from Hacker News, by age in days and lowest number of points.
+const HN_NEWS = { day: { from: 1, points: 20 }, week: { from: 7, points: 60 }, month: { from: 30, points: 120 }, before: { from: 60, to: 30, points: 120 } };
+
+// Stars are given, and faked, far more easily than votes.
+const STARS_PER_VOTE = 6;
+const projectTitle = ({ name, description }) => {
+  const text = description.toLowerCase().startsWith(name.toLowerCase()) ? description : `${name}: ${description}`;
+  return text.length > 140 ? `${text.slice(0, 139).replace(/\s+\S*$/, '')}…` : text;
+};
 
 export const sourceReaders = {
   // Videos and articles that Hacker News keeps coming back to. They ship with the app: see server/collection/README.md.
@@ -45,6 +55,21 @@ export const sourceReaders = {
   async hnsearch(source, download) {
     const q = `query=${encodeURIComponent(source.ref)}&tags=story&restrictSearchableAttributes=title&typoTolerance=false&hitsPerPage=50`;
     return { items: JSON.parse(await download(`${HN}search?${q}&numericFilters=${encodeURIComponent(`created_at_i>${days(180)},points>50`)}`)).hits.map(hnItem) };
+  },
+  async hnnews(source, download) {
+    const { from, to = 0, points } = HN_NEWS[source.ref];
+    const filters = encodeURIComponent(`created_at_i>${days(from)},created_at_i<${days(to)},points>${points}`);
+    return { items: JSON.parse(await download(`${HN}search?tags=story&hitsPerPage=1000&attributesToHighlight=&numericFilters=${filters}`)).hits.map(hnItem) };
+  },
+  async news(source, download) { return parseFeed(await download(source.ref), source.ref); },
+  async generalnews(source, download) { return parseFeed(await download(source.ref), source.ref); },
+  // Projects that were started this week and already have many stars.
+  async newprojects(source, download) {
+    const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const found = JSON.parse(await download(`https://api.github.com/search/repositories?q=${encodeURIComponent(`created:>=${since} stars:>=300`)}&sort=stars&per_page=40`));
+    return { items: found.items.filter((r) => r.description && !isUnwantedProject(`${r.name} ${r.description}`)).map((r) => ({
+      url: safeUrl(r.html_url), title: projectTitle(r), summary: r.description.length > 140 ? r.description.slice(0, 600) : '', author: r.owner?.login || '', published: Date.parse(r.created_at), points: Math.round(r.stargazers_count / STARS_PER_VOTE), tags: r.topics || [],
+    })) };
   },
   // All-time favourites, for the deep dives.
   async hnclassic(source, download) {

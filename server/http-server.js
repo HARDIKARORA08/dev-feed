@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { findSignedInUser, readSessionCookie } from './accounts/passwords-and-sessions.js';
 import { accountRoutes } from './routes/account-routes.js';
 import { feedRoutes } from './routes/feed-routes.js';
+import { newsRoutes } from './routes/news-routes.js';
 import { noteRoutes } from './routes/note-routes.js';
 import { sourceRoutes } from './routes/source-routes.js';
 import { ensure, RequestError } from './request-checks.js';
@@ -37,7 +38,7 @@ async function sendFile(path, response) {
 
 export function createHttpServer({ db, refresher, allowSignup = true, secureCookie = false }) {
   const services = { db, refresher, allowSignup, secureCookie };
-  const routes = { ...accountRoutes(services), ...feedRoutes(services), ...noteRoutes(services), ...sourceRoutes(services) };
+  const routes = { ...accountRoutes(services), ...feedRoutes(services), ...newsRoutes(services), ...noteRoutes(services), ...sourceRoutes(services) };
 
   async function answerApi(request, response, url) {
     const id = url.pathname.match(/\/(\d+)(?=\/|$)/)?.[1], name = `${request.method} ${url.pathname.replace(/\/\d+(?=\/|$)/, '/:id')}`;
