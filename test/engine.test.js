@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { classify, depthOf, terms, TOPICS } from '../src/topics.js';
+import { parseFeed, discoverFeed, stripHtml } from '../src/feedparse.js';
+import { isEnglish } from '../src/language.js';
+import { buildProfile, rank, scoreItem } from '../src/recommend.js';
+import { canonical } from '../src/ingest.js';
+import { isPrivate } from '../src/fetcher.js';
+
+const now = Date.now(), DAY = 864e5;
+let n = 0;
+const item = (title, o = {}) => ({ id: ++n, kind: 'article', title, published: now - DAY, points: 100, depth: 0.7, sources: [n], topics: classify(title), terms: terms(title), ...o });
+
+test('titles are matched to the right topics', () => {
+  const has = (t, id) => assert.ok(id in classify(t), `${t} should be ${id}, got ${JSON.stringify(classify(t))}`);
+  has('Virtual threads in Java 21: what the JVM really does', 'java');
+  has('How C++20 coroutines work', 'cpp');
+  has('Next.js and React Server Components', 'react');
+  has('Tuning Postgres autovacuum', 'postgres');
+  has('Go 1.25 release notes', 'go');
+  assert.ok(!('java' in classify('Why JavaScript arrays are strange')));
+  assert.ok(!('rust' in classify('How trust works online')));
+  assert.deepEqual(classify('My favourite soup recipe'), {});
+});
+
+test('related topics all exist', () => { for (const t of TOPICS) for (const r of t.related) assert.ok(TOPICS.some((x) => x.id === r), `${t.id} -> ${r}`); });
+
+test('depth separates write-ups from listicles', () => {
+  const deep = depthOf({ kind: 'article', title: 'Postgres internals: how MVCC works under the hood', minutes: 25, sourceDepth: 0.6 });
+  const shallow = depthOf({ kind: 'article', title: '10 best VS Code tips for beginners', minutes: 2, sourceDepth: 0.4 });
+  assert.ok(deep > 0.85 && shallow < 0.2, `${deep} ${shallow}`);
+});
+
+test('RSS and Atom are both read', () => {
+  const rss = parseFeed(`<?xml version="1.0"?><rss><channel><title>A &amp; B</title><item><title><![CDATA[Tags <b>and</b> R&D]]></title><link>https://a.dev/1?utm_source=x</link><pubDate>Tue, 22 Dec 2026 10:00:00 GMT</pubDate><category>java</category><description>&lt;p&gt;Hello &amp;amp; bye&lt;/p&gt;</description></item><item><title>Bad link</title><link>javascript:alert(1)</link></item></channel></rss>`, 'https://a.dev');
+  assert.equal(rss.title, 'A & B');
+  assert.equal(rss.items.length, 1);
+  assert.equal(rss.items[0].title, 'Tags and R&D');
+  assert.equal(rss.items[0].summary, 'Hello & bye');
+  assert.deepEqual(rss.items[0].tags, ['java']);
+  const atom = parseFeed(`<feed xmlns="http://www.w3.org/2005/Atom"><title>YT</title><entry><id>yt:video:abcdefghijk</id><yt:videoId>abcdefghijk</yt:videoId><title>Talk</title><link rel="alternate" href="https://www.youtube.com/watch?v=abcdefghijk"/><published>2026-12-01T00:00:00+00:00</published><media:group><media:description>About</media:description><media:community><media:statistics views="4200"/></media:community></media:group></entry></feed>`, 'https://www.youtube.com');
+  assert.equal(atom.items[0].videoId, 'abcdefghijk');
+  assert.equal(atom.items[0].points, 4200);
+  assert.equal(atom.items[0].summary, 'About');
+  assert.throws(() => parseFeed('<html></html>', 'https://a.dev'), /not an RSS/);
+  assert.equal(discoverFeed('<link rel="alternate" type="application/rss+xml" href="/feed.xml">', 'https://a.dev/blog'), 'https://a.dev/feed.xml');
+  assert.equal(stripHtml('<script>x</script>a<br>b'), 'a b');
+});
+
+test('only English passes', () => {
+  for (const t of ['How Postgres stores rows', 'Kafka vs RabbitMQ', 'Die hard: retries in distributed systems', 'React 20']) assert.ok(isEnglish(t), t);
+  for (const t of ['Cómo crear una API con Node para principiantes', 'Rustで作るデータベース', 'Как работает сборщик мусора', 'Construindo uma API para seu projeto com Java']) assert.ok(!isEnglish(t), t);
+});
+
+test('the same link is recognised in its different forms', () => {
+  assert.equal(canonical('https://a.dev/post/?utm_source=hn#top'), 'https://a.dev/post');
+  assert.equal(canonical('https://www.youtube.com/watch?v=abcdefghijk&t=30'), 'https://www.youtube.com/watch?v=abcdefghijk');
+});
+
+test('private addresses are recognised', () => {
+  for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '169.254.169.254', '::1', 'fd00::1', '::ffff:127.0.0.1']) assert.ok(isPrivate(ip), ip);
+  for (const ip of ['1.1.1.1', '2606:4700::1111']) assert.ok(!isPrivate(ip), ip);
+});
+
+test('your background decides the order at first', () => {
+  const p = buildProfile({ know: ['java'], learn: ['distributed'], depth: 0.8 }, []);
+  const out = rank([item('Styling with CSS grid'), item('Inside the JVM garbage collector'), item('Raft consensus explained')], p, { now });
+  assert.equal(out.at(-1).item.title, 'Styling with CSS grid');
+  assert.match(out.find((r) => r.best === 'distributed').why, /want to learn/);
+});
+
+test('beginner pieces lose in a topic you know, and less so in one you are learning', () => {
+  const intro = item('Java news', { depth: 0.2 }), deep = item('Java news', { depth: 0.8, id: intro.id });
+  const know = buildProfile({ know: ['java'], learn: [], depth: 0.8 }, []);
+  assert.ok(scoreItem(deep, know, { now }).score > scoreItem(intro, know, { now }).score + 0.08);
+});
+
+test('feedback moves the ranking, and fades with time', () => {
+  const rust = item('Rust async runtimes'), css = item('CSS container queries');
+  const ev = (type, i, at = now) => ({ type, at, topics: i.topics, terms: i.terms, sources: i.sources });
+  const s = (events, i) => scoreItem(i, buildProfile({ know: ['java'], learn: [] }, events), { now }).score;
+  assert.ok(s([ev('more', rust)], rust) > s([], rust) + 0.05);
+  assert.ok(s([ev('less', css)], css) < s([], css) - 0.05);
+  assert.ok(s([ev('more', rust, now - 200 * DAY)], rust) < s([ev('more', rust)], rust));
+});
+
+test('one source cannot fill the top of the feed', () => {
+  const p = buildProfile({ know: ['java'], learn: [] }, []);
+  const same = Array.from({ length: 10 }, (_, i) => item(`Java piece ${i}`, { sources: [999], points: 900 }));
+  const other = Array.from({ length: 10 }, (_, i) => item(`JVM story ${i}`, { sources: [2000 + i], points: 300 }));
+  const top = rank([...same, ...other], p, { now }).slice(0, 8);
+  assert.ok(top.filter((r) => r.item.sources[0] === 999).length <= 4);
+});
+
+test('items shown many times without a click sink', () => {
+  const p = buildProfile({ know: ['java'], learn: [] }, []), i = item('Java records');
+  assert.ok(scoreItem(i, p, { now, seen: 4 }).score < scoreItem(i, p, { now }).score * 0.65);
+});

@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openDb } from '../src/db.js';
+import { makeIngest } from '../src/ingest.js';
+import { makeApp } from '../src/app.js';
+
+const FEED = (title, items) => `<rss><channel><title>${title}</title>${items.map(([t, u]) => `<item><title>${t}</title><link>${u}</link><pubDate>${new Date().toUTCString()}</pubDate></item>`).join('')}</channel></rss>`;
+async function setup(opts) {
+  const db = openDb(':memory:');
+  const get = async (url) => {
+    if (url === 'https://mine.dev/') return '<html><link rel="alternate" type="application/rss+xml" href="/feed"></html>';
+    if (url === 'https://mine.dev/feed') return FEED('Mine', [['Private Java post', 'https://mine.dev/1']]);
+    if (url.includes('inside.java')) return FEED('Inside Java', [['JVM internals deep dive', 'https://inside.java/1'], ['Java records', 'https://inside.java/2']]);
+    if (url.includes('points%3E150')) return JSON.stringify({ hits: [{ objectID: '1', title: 'How the JVM works', url: 'https://old.dev/jvm', points: 900, created_at_i: 1500000000 }, { objectID: '2', title: 'My garden', url: 'https://old.dev/g', points: 900, created_at_i: 1500000000 }] });
+    throw new Error('offline');
+  };
+  const ingest = makeIngest(db, { get, log() {} });
+  await ingest.refresh();
+  const server = makeApp(db, ingest, opts);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const client = () => {
+    let cookie = '';
+    return async (method, path, body) => {
+      const r = await fetch(base + path, { method, headers: { ...(method !== 'GET' && { 'content-type': 'application/json' }), cookie }, body: body && JSON.stringify(body) });
+      if (r.headers.get('set-cookie')) cookie = r.headers.get('set-cookie').split(';')[0];
+      return { status: r.status, ...(await r.json()) };
+    };
+  };
+  return { db, base, client, done: () => { server.close(); server.closeAllConnections(); } };
+}
+const join = async (c, username) => { await c('POST', '/api/signup', { username, password: 'correct horse' }); await c('PUT', '/api/prefs', { know: ['java'], learn: [], depth: 0.75 }); };
+
+test('accounts: sign up, sign out, sign in', async (t) => {
+  const s = await setup(); t.after(s.done);
+  const a = s.client();
+  assert.equal((await a('GET', '/api/me')).status, 401);
+  assert.equal((await a('POST', '/api/signup', { username: 'ana', password: 'short' })).status, 400);
+  assert.equal((await a('POST', '/api/signup', { username: 'ana', password: 'correct horse' })).status, 200);
+  assert.equal((await s.client()('POST', '/api/signup', { username: 'ANA', password: 'correct horse' })).status, 409);
+  await a('POST', '/api/logout', {});
+  assert.equal((await a('GET', '/api/me')).status, 401);
+  assert.equal((await a('POST', '/api/login', { username: 'ana', password: 'wrong horse' })).status, 401);
+  assert.equal((await a('POST', '/api/login', { username: 'ana', password: 'correct horse' })).username, 'ana');
+});
+
+test('feed: ranked, opened items leave, saved items stay in Saved', async (t) => {
+  const s = await setup(); t.after(s.done);
+  const a = s.client(); await join(a, 'ana');
+  let f = await a('GET', '/api/feed');
+  assert.equal(f.items.length, 2);
+  assert.equal(f.items[0].title, 'JVM internals deep dive');
+  assert.match(f.items[0].why, /Java/);
+  const id = f.items[0].id;
+  assert.equal((await a('PUT', `/api/items/${id}/saved`, { saved: true })).status, 200);
+  assert.equal((await a('POST', `/api/items/${id}/event`, { type: 'open' })).status, 200);
+  assert.equal((await a('GET', '/api/feed')).items.length, 1);
+  assert.equal((await a('GET', '/api/saved')).items[0].id, id);
+  assert.ok((await a('GET', '/api/profile')).topics.some((x) => x.id === 'java' && x.v > 0));
+});
+
+test('deep dives add all-time classics on the topic and drop the rest', async (t) => {
+  const s = await setup(); t.after(s.done);
+  const a = s.client(); await join(a, 'ana');
+  const titles = (await a('GET', '/api/deep?topic=java')).stages.flatMap((x) => x.items.map((i) => i.title));
+  assert.ok(titles.includes('How the JVM works'));
+  assert.ok(!titles.includes('My garden'));
+});
+
+test('a source one person adds stays private to them', async (t) => {
+  const s = await setup(); t.after(s.done);
+  const a = s.client(), b = s.client(); await join(a, 'ana'); await join(b, 'ben');
+  const added = await a('POST', '/api/sources', { url: 'mine.dev' });
+  assert.equal(added.title, 'Mine');
+  const mine = (await a('GET', '/api/feed')).items.find((i) => i.title === 'Private Java post');
+  assert.ok(mine);
+  assert.ok(!(await b('GET', '/api/feed')).items.some((i) => i.title === 'Private Java post'));
+  assert.equal((await b('POST', `/api/items/${mine.id}/event`, { type: 'open' })).status, 404);
+  assert.ok(!(await b('GET', '/api/sources')).sources.some((x) => x.title === 'Mine'));
+});
+
+test('notes and scratchpad belong to one person and catch conflicting edits', async (t) => {
+  const s = await setup(); t.after(s.done);
+  const a = s.client(), b = s.client(); await join(a, 'ana'); await join(b, 'ben');
+  const n = await a('POST', '/api/notes', { title: 'GC', body: 'ZGC is concurrent' });
+  assert.equal((await b('GET', '/api/notes')).notes.length, 0);
+  assert.equal((await b('PUT', `/api/notes/${n.id}`, { rev: 1, body: 'x' })).status, 404);
+  assert.equal((await b('DELETE', `/api/notes/${n.id}`, {})).status, 404);
+  assert.equal((await a('PUT', `/api/notes/${n.id}`, { rev: 1, body: 'two' })).rev, 2);
+  const clash = await a('PUT', `/api/notes/${n.id}`, { rev: 1, body: 'stale' });
+  assert.equal(clash.status, 409);
+  assert.equal(clash.current.body, 'two');
+  await a('DELETE', `/api/notes/${n.id}`, {});
+  assert.equal((await a('GET', '/api/notes')).notes.length, 0);
+  await a('POST', `/api/notes/${n.id}/restore`, {});
+  assert.equal((await a('GET', '/api/notes')).notes.length, 1);
+  assert.equal((await a('PUT', '/api/scratch', { rev: 0, body: 'todo' })).rev, 1);
+  assert.equal((await a('PUT', '/api/scratch', { rev: 0, body: 'stale' })).status, 409);
+  assert.equal((await b('GET', '/api/scratch')).body, '');
+});
+
+test('the server refuses forged requests, path tricks and closed sign-up', async (t) => {
+  const s = await setup({ allowSignup: false }); t.after(s.done);
+  assert.equal((await fetch(`${s.base}/api/login`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{}' })).status, 415);
+  assert.equal((await fetch(`${s.base}/..%2fpackage.json`)).status, 404);
+  assert.equal((await s.client()('POST', '/api/signup', { username: 'first', password: 'correct horse' })).status, 200);
+  assert.equal((await s.client()('POST', '/api/signup', { username: 'second', password: 'correct horse' })).status, 403);
+});
