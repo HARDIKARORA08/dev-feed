@@ -31,8 +31,11 @@ export function newsRoutes({ db, refresher }) {
       const stories = groupOnce(`${user.id}|${period}`, await items.findNews(db, user.id, from, now));
       const profile = buildProfile(prefs, await items.findHistory(db, user.id));
       const names = await findSourceNames(db), votedSources = new Set([...names.values()].filter((s) => s.type.startsWith('hn')).map((s) => s.id));
-      const buzz = findBuzz(stories, await items.findVotedTitles(db, from - 30 * DAY, from), {
-        period,
+      // One day has too few headlines to tell a trend from a coincidence, so buzz looks at a week at least.
+      const buzzPeriod = period === 'day' ? 'week' : period, buzzFrom = now - PERIODS[buzzPeriod].length;
+      const talk = buzzPeriod === period ? stories : groupOnce(`${user.id}|${buzzPeriod}`, await items.findNews(db, user.id, buzzFrom, now));
+      const buzz = findBuzz(talk, await items.findVotedTitles(db, buzzFrom - 30 * DAY, buzzFrom), {
+        period: buzzPeriod,
         isVoted: (story) => story.sources.some((id) => votedSources.has(id)),
         // The buzz is there to show what happens outside someone's own topics.
         isFamiliar: (some) => some.filter((s) => Object.keys(s.topics).some((t) => profile.know.has(t) || profile.learn.has(t))).length > some.length / 2,
@@ -48,7 +51,7 @@ export function newsRoutes({ db, refresher }) {
         });
       };
       return {
-        period, refreshing: refresher.isRefreshing(),
+        period, buzzPeriod, refreshing: refresher.isRefreshing(),
         stories: rankStories(stories, profile, period, { now, limit: STORIES_SHOWN }).map(({ story, why }) => toStory(story, why)),
         buzz: buzz.map((b) => ({ name: b.name, isNew: b.isNew, times: Math.round(b.times), count: b.stories.length, stories: b.stories.slice(0, BUZZ_STORIES_SHOWN).map((s) => toStory(s, '')) })),
       };

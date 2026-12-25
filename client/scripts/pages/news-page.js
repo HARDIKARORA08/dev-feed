@@ -30,11 +30,11 @@ export function showNewsPage(page) {
   }
 
   function growth({ isNew, times, count }) {
-    return isNew ? `New, ${count} stories` : `${count} stories, ${times >= 10 ? 'over 10' : times}× the usual`;
+    return isNew ? `${count} stories, up from none` : `${count} stories, ${times >= 10 ? 'over 10' : times}× the usual`;
   }
   function showBuzz() {
     buzz.hidden = !news.buzz.length;
-    buzz.replaceChildren(h('h2', { id: 'buzz-title', class: 'news-heading' }, 'Buzzing now'), h('ul', {}, news.buzz.map((b) => h('li', {},
+    buzz.replaceChildren(h('h2', { id: 'buzz-title', class: 'news-heading' }, `Buzzing ${nameOf(news.buzzPeriod)}`), h('ul', {}, news.buzz.map((b) => h('li', {},
       h('button', { type: 'button', 'aria-pressed': String(b.name === chosen), onclick: () => chooseTopic(b.name === chosen ? '' : b.name) },
         h('strong', {}, b.name), h('span', { class: 'buzz-growth' }, growth(b)), h('span', { class: 'buzz-headline' }, b.stories[0].title))))));
   }

@@ -3,7 +3,7 @@
 import { TOPICS } from '../recommendations/topics.js';
 import { isTitleCase, titlePhrases } from './title-words.js';
 
-const FEWEST_STORIES = { day: 2, week: 3, month: 4 };
+const FEWEST_STORIES = { week: 3, month: 4 };
 const MOST_SHOWN = 4;
 const LEAST_GROWTH = 2.5;
 const SAME_FIELD = 0.35; // What a second topic from the same field, such as AI, keeps of its score.
@@ -36,7 +36,7 @@ function findNames(titles) {
       seen.set(key, count);
     }
   }
-  return (word) => { const c = seen.get(word); return !!c && c.capital / c.all >= 0.7; };
+  return (word) => { const c = seen.get(word); return !!c && c.capital / c.all >= 0.95; };
 }
 
 /**
@@ -87,7 +87,7 @@ export function findBuzz(stories, before, { period = 'week', isVoted = () => tru
     own.forEach((s) => used.add(s));
     const field = mainTopic(own);
     if (field) fields[field] = (fields[field] || 0) + 1;
-    chosen.push({ name, times: best.times, isNew: best.isNew, stories: own.sort((a, b) => b.points + 150 * b.sites.length - a.points - 150 * a.sites.length) });
+    chosen.push({ name: name[0].toUpperCase() + name.slice(1), times: best.times, isNew: best.isNew, stories: own.sort((a, b) => b.points + 150 * b.sites.length - a.points - 150 * a.sites.length) });
   }
   return chosen;
 }

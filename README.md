@@ -56,7 +56,7 @@ The News page shows what happened today, this week or this month. The code is in
 1. **Sources.** `server/sources/news-source-list.js` lists the newsrooms, developer and security sites, AI labs, Hacker News and new GitHub projects. The blogs from the main feed count too. General newsrooms are checked first, so that only tech stories pass (`is-tech-news.js`).
 2. **One story, once.** `group-stories.js` puts articles about the same event together and shows who else covered it.
 3. **Order.** `rank-stories.js` weighs how big a story is (0.38), how well it matches your topics (0.36), what you opened and rated before (0.14), and how new it is (0.12). Big stories outside your topics still get through.
-4. **Buzzing now.** `find-buzz.js` compares headlines with the month before the period and picks up to four names or phrases that are suddenly everywhere. It prefers ones outside your topics.
+4. **Buzzing.** `find-buzz.js` compares headlines with the month before the period and picks up to four names or phrases that are suddenly on several sites. Today's page shows the buzz of the week, because one day has too few headlines. It prefers ones outside your topics.
 
 News stays out of the main feed, and is deleted after 70 days unless you saved, opened or noted it.
 

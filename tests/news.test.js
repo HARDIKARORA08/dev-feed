@@ -25,7 +25,7 @@ test('general news passes only when it is about tech', () => {
 });
 
 test('shopping, old articles and test versions are not news', () => {
-  for (const t of ['The best laptop deals this weekend', 'An ode to header files (2019)', 'Node.js 27.0.0-alpha.0 (Alpha)']) assert.ok(isNotNews(t), t);
+  for (const t of ['The best laptop deals this weekend', 'Grab the new laptop at $300 off', 'An ode to header files (2019)', 'Node.js 27.0.0-alpha.0 (Alpha)']) assert.ok(isNotNews(t), t);
   for (const t of ['Rust 1.101', 'OpenAI signs chip supply agreement', 'Postgres 19 released']) assert.ok(!isNotNews(t), t);
 });
 
