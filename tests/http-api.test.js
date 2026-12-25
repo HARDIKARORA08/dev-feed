@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openDatabase } from '../server/database/open-database.js';
 import { createSourceRefresher } from '../server/sources/refresh-sources.js';
+import { BUILT_IN_SOURCES } from '../server/sources/source-list.js';
 import { createHttpServer } from '../server/http-server.js';
 
 // Runs on a fresh SQLite database. Set TEST_DATABASE_URL to run the same tests on PostgreSQL, which empties that database first.
@@ -16,7 +17,7 @@ async function emptyDatabase() {
 }
 
 const FEED = (title, items) => `<rss><channel><title>${title}</title>${items.map(([t, u]) => `<item><title>${t}</title><link>${u}</link><pubDate>${new Date().toUTCString()}</pubDate></item>`).join('')}</channel></rss>`;
-async function setup(opts) {
+async function setup({ withCollection = false, ...opts } = {}) {
   const db = await emptyDatabase();
   const download = async (url) => {
     if (url === 'https://mine.dev/') return '<html><link rel="alternate" type="application/rss+xml" href="/feed"></html>';
@@ -26,7 +27,7 @@ async function setup(opts) {
     if (url.includes('points%3E150')) return JSON.stringify({ hits: [{ objectID: '1', title: 'How the JVM works', url: 'https://old.dev/jvm', points: 900, created_at_i: 1500000000 }, { objectID: '2', title: 'My garden', url: 'https://old.dev/g', points: 900, created_at_i: 1500000000 }] });
     throw new Error('offline');
   };
-  const refresher = await createSourceRefresher(db, { download, log() {} });
+  const refresher = await createSourceRefresher(db, { download, log() {}, builtIn: BUILT_IN_SOURCES.filter((s) => withCollection || s.type !== 'collection') });
   await refresher.refresh();
   await refresher.imagesDone();
   const server = createHttpServer({ db, refresher, ...opts });
@@ -71,6 +72,21 @@ test('feed: ranked, opened items leave, saved items stay in Saved', async (t) =>
   assert.equal((await a('GET', '/api/feed')).items.length, 1);
   assert.equal((await a('GET', '/api/saved')).items[0].id, id);
   assert.ok((await a('GET', '/api/profile')).topics.some((x) => x.id === 'java' && x.v > 0));
+});
+
+test('feed: favourites from the collection take turns with new items, and say why they are there', async (t) => {
+  const s = await setup({ withCollection: true }); t.after(s.done);
+  const a = s.client(); await join(a, 'ana');
+  const { items } = await a('GET', '/api/feed');
+  assert.equal(items.length, 24);
+  assert.match(items[0].proof, /Hacker News/);
+  assert.equal(items.slice(0, 6).filter((i) => !i.proof).length, 2);
+  assert.ok(items.some((i) => i.kind === 'video') && items.some((i) => i.kind === 'article'));
+  // Reading the collection again changes nothing.
+  await s.db.run(`UPDATE sources SET fetched = 0 WHERE type = 'collection'`);
+  const count = async () => Number((await s.db.one('SELECT count(*) AS n FROM items')).n), before = await count();
+  await a('POST', '/api/refresh', {});
+  assert.equal(await count(), before);
 });
 
 test('the layout choice is remembered and survives a change of topics', async (t) => {

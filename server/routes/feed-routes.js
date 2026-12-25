@@ -17,16 +17,17 @@ export function feedRoutes({ db, refresher }) {
   /** Loads what every item needs for display, then returns a function that formats one item. */
   async function itemFormatter(userId) {
     const names = await findSourceNames(db), saved = new Set(await items.findSavedIds(db, userId));
-    return ({ words, sources, ...item }, extra = {}) => {
+    return ({ words, sources, quality, ...item }, extra = {}) => {
       const source = names.get(sources[0]), site = new URL(item.url).hostname.replace(/^www\./, '');
-      return { ...item, summary: item.summary.slice(0, 280), topics: Object.keys(item.topics), source: !source || source.type.startsWith('hn') ? site : source.title.replace(/ \(Shorts\)$/, ''), saved: saved.has(item.id), ...extra };
+      return { ...item, summary: item.summary.slice(0, 280), topics: Object.keys(item.topics), source: !source || source.type.startsWith('hn') || source.type === 'collection' ? (item.videoId && item.author) || site : source.title.replace(/ \(Shorts\)$/, ''), saved: saved.has(item.id), ...extra };
     };
   }
   const profileOf = async (user) => buildProfile(JSON.parse(user.prefs), await items.findHistory(db, user.id));
   async function rankFeed(user, kind, topic) {
     let found = await items.findFeedItems(db, user.id, kind);
     if (topic) found = found.filter((i) => i.topics[topic]);
-    return rankItems(withoutRepeats(found), await profileOf(user), { seen: await items.countSeen(db, user.id) }).map(({ item, why }) => ({ id: item.id, why }));
+    // New research papers have no track record yet, so their own filter shows them all.
+    return rankItems(withoutRepeats(found), await profileOf(user), { minQuality: kind === 'paper' || kind === 'reel' ? 0 : undefined, seen: await items.countSeen(db, user.id) }).map(({ item, why }) => ({ id: item.id, why }));
   }
   const requireItem = async (user, id) => ensure(await items.canSeeItem(db, user.id, id), 'That item no longer exists.', 404);
 

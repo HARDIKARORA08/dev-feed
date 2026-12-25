@@ -36,14 +36,18 @@ The code is in `server/recommendations/rank-items.js`. Each item gets a score fr
 
 | Part | Weight | What it measures |
 | --- | --- | --- |
-| Relevance | 0.34 | Match with the topics you know or are learning, and topics close to them |
+| Relevance | 0.28 | Match with the topics you know or are learning, and topics close to them |
+| Quality | 0.26 | Whether other people vouched for the item: see below |
 | Behaviour | 0.24 | What you opened, finished, saved, noted, or rated. It fades with a half-life of 45 days |
-| Depth | 0.16 | How close the item is to the depth you asked for. In topics you know, beginner pieces lose more |
-| Freshness | 0.14 | Deep items age more slowly than news |
-| Popularity | 0.07 | Points or views |
+| Depth | 0.09 | How close the item is to the depth you asked for. In topics you know, beginner pieces lose more |
+| Freshness | 0.08 | Deep items age more slowly than news. Items from the collection don't age |
 | Exploration | 0.05 | A small daily shuffle that favours topics it knows little about |
 
-Items you keep scrolling past sink. A last pass spreads out sources and topics. Topics and depth are worked out from words in the title, summary and tags (`server/recommendations/detect-topics.js`), so there is no model or API key involved.
+**Quality** (`estimate-quality.js`) comes from votes on Hacker News, reactions on DEV, or the source itself for blogs and channels that were picked by hand. Items below a minimum stay out of the feed. That holds back most DEV posts and all new arXiv papers, which still show under Papers.
+
+**The collection** (`server/collection/`) holds about 1,600 videos and articles that Hacker News kept coming back to over the years. They fill two of every three places, and something new takes the third. You can turn the collection off in Settings, like any other source.
+
+Items you keep scrolling past sink. A last pass spreads out sources and topics. Topics and depth are worked out from words in the title, summary and tags (`server/recommendations/detect-topics.js`), so there is no model or API key involved while the app runs.
 
 ## Moving to PostgreSQL
 

@@ -31,6 +31,15 @@ export const MIGRATIONS = [
     // The first version stored the feed's own address for items that had no picture.
     `UPDATE items SET image = '' WHERE image IN (SELECT ref FROM sources)`,
   ],
+  // 3: how good an item is, and what other people said about it
+  [
+    `ALTER TABLE items ADD COLUMN quality DOUBLE PRECISION NOT NULL DEFAULT 0`,
+    `ALTER TABLE items ADD COLUMN proof TEXT NOT NULL DEFAULT ''`,
+    `ALTER TABLE items ADD COLUMN quote TEXT NOT NULL DEFAULT ''`,
+    // Blogs and channels were picked by hand. Everything else gets its value from reading the sources again.
+    `UPDATE items SET quality = 0.5 WHERE id IN (SELECT x.item_id FROM item_sources x JOIN sources s ON s.id = x.source_id WHERE s.type IN ('rss', 'youtube', 'shorts'))`,
+    `UPDATE sources SET fetched = 0`,
+  ],
 ];
 
 /** All tables, ordered so that each one comes after the tables it refers to. */
