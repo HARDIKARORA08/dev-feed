@@ -1,14 +1,16 @@
 // The recommender. It is content-based and learns from what one person does, so it works with a single user.
 //
-//   score = relevance to your background + what your behaviour says + depth fit + freshness + popularity + exploration
+//   score = relevance to your background + what your behaviour says + proven quality + depth fit + freshness + exploration
 //
-// The ranked list is then re-ordered so that one source or topic can't fill the screen.
+// The ranked list is then re-ordered so that one source or topic can't fill the screen, and so that
+// timeless items and new ones take turns.
+import { MIN_QUALITY } from './estimate-quality.js';
 import { TOPIC } from './topics.js';
 
 const DAY = 864e5;
 export const EVENT_WEIGHTS = { open: 1, read: 2, save: 3, note: 3, more: 5, bounce: -0.5, unsave: -2, hide: -2, less: -5 };
 const HALF_LIFE = 45 * DAY;
-const WEIGHT = { relevance: 0.34, behaviour: 0.24, depth: 0.16, fresh: 0.14, popular: 0.07, explore: 0.05 };
+const WEIGHT = { relevance: 0.28, behaviour: 0.24, quality: 0.26, depth: 0.09, fresh: 0.08, explore: 0.05 };
 
 const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
 
@@ -62,15 +64,15 @@ export function scoreItem(item, p, { now = Date.now(), rarity = {}, seen = 0 } =
   const gap = item.depth - target;
   const depth = Math.max(0, 1 - (gap < 0 ? -gap * 1.6 : gap * 0.7));
 
-  // Deep items age slower than news.
+  // Deep items age slower than news, and an item that people still share after years doesn't age at all.
   const age = Math.max(0, now - item.published) / DAY;
-  const fresh = Math.exp(-age / (4 + 22 * item.depth));
-  const popular = item.points > 0 ? Math.min(1, Math.log1p(item.points) / Math.log(item.videoId ? 3e6 : 1500)) : 0.35;
+  const fresh = item.proof ? 0.5 : Math.exp(-age / (4 + 22 * item.depth));
   const evidence = Math.abs(best ? p.topics[best] || 0 : 0) + Math.abs(src);
   const explore = noise(item.id, Math.floor(now / DAY)) / Math.sqrt(1 + evidence);
 
-  let score = WEIGHT.relevance * relevance + WEIGHT.behaviour * behaviour + WEIGHT.depth * depth + WEIGHT.fresh * fresh + WEIGHT.popular * popular + WEIGHT.explore * explore;
-  if (!entries.length) score *= 0.6;
+  let score = WEIGHT.relevance * relevance + WEIGHT.behaviour * behaviour + WEIGHT.quality * item.quality + WEIGHT.depth * depth + WEIGHT.fresh * fresh + WEIGHT.explore * explore;
+  // Something outside your topics has to be exceptional to show up.
+  if (relevance < 0.2 && behaviour < 0.1) score *= item.quality > 0.9 ? 0.85 : 0.6;
   score *= 0.88 ** Math.min(seen, 8);
 
   return { score, best, why: reason(item, p, { best, topWord: topV > 0.8 ? topWord : null, src, relevance, depth }) };
@@ -88,21 +90,28 @@ function reason(item, p, { best, topWord, src, relevance, depth }) {
   return 'Something outside your usual topics';
 }
 
+// Every third place goes to something new, so that favourites from past years don't crowd out what is happening now.
+const NEW_EVERY = 3;
+
 /** Greedy re-ranking. Each pick lowers the score of what looks like the last few picks. */
 export function diversify(scored, limit = 300) {
-  const pool = scored.sort((a, b) => b.score - a.score).slice(0, limit * 2), out = [];
+  scored.sort((a, b) => b.score - a.score);
+  const timeless = scored.filter((c) => c.item.proof).slice(0, limit * 2), recentOnes = scored.filter((c) => !c.item.proof).slice(0, limit * 2);
+  const pool = [...timeless, ...recentOnes].sort((a, b) => b.score - a.score), out = [];
   while (pool.length && out.length < limit) {
-    const recent = out.slice(-6);
+    const recent = out.slice(-6), wantsNew = out.length % NEW_EVERY === NEW_EVERY - 1 && pool.some((c) => !c.item.proof);
     let bi = 0, bv = -Infinity;
     // The pool is sorted, so a pick from far down can't win. A window keeps this fast.
-    for (let i = 0; i < Math.min(pool.length, 60); i++) {
+    for (let i = 0, looked = 0; i < pool.length && looked < 60; i++) {
       const c = pool[i];
+      if (wantsNew && c.item.proof) continue;
+      looked++;
       let v = c.score;
       recent.forEach((r, k) => {
         const near = (k + 1) / recent.length;
         if (r.item.sources[0] === c.item.sources[0]) v -= 0.09 * near;
         if (r.best && r.best === c.best) v -= 0.05 * near;
-        if (r.item.kind === c.item.kind) v -= 0.012 * near;
+        if (r.item.kind === c.item.kind) v -= 0.02 * near;
       });
       if (v > bv) { bv = v; bi = i; }
     }
@@ -119,7 +128,8 @@ export function wordRarity(items) {
   return df;
 }
 
-export function rankItems(items, profile, { now = Date.now(), seen = new Map() } = {}) {
+export function rankItems(items, profile, { now = Date.now(), seen = new Map(), minQuality = MIN_QUALITY } = {}) {
+  items = items.filter((i) => i.quality >= minQuality);
   const rarity = wordRarity(items);
   return diversify(items.map((item) => ({ item, ...scoreItem(item, profile, { now, rarity, seen: seen.get(item.id) || 0 }) })));
 }

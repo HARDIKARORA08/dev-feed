@@ -2,6 +2,7 @@
 import { BUILT_IN_SOURCES, topicSources } from './source-list.js';
 import { sourceReaders } from './source-readers.js';
 import { detectTopics, estimateDepth, distinctiveWords } from '../recommendations/detect-topics.js';
+import { estimateQuality } from '../recommendations/estimate-quality.js';
 import { TOPIC } from '../recommendations/topics.js';
 import { isEnglish } from './detect-english.js';
 import { findCoverImage, findFeedLink, parseFeed, safeUrl } from './parse-rss.js';
@@ -11,7 +12,7 @@ import * as items from '../database/item-queries.js';
 import { purgeDeletedNotes } from '../database/note-queries.js';
 
 const HALF_HOUR = 30 * 6e4, DAY = 864e5;
-const LINK_SITES = new Set(['hn', 'hnsearch', 'hnclassic']);
+const LINK_SITES = new Set(['hn', 'hnbest', 'hnvideos', 'hnsearch', 'hnclassic']);
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** Gives every form of the same address one spelling. */
@@ -27,31 +28,35 @@ export function cleanUrl(url) {
 export function prepareItem(raw, source, now = Date.now()) {
   if (!raw.url || !raw.title) return null;
   const title = raw.videoId ? raw.title.replace(/(\s+#[\p{L}\p{N}_]+)+\s*$/u, '') : raw.title;
-  if (!isEnglish(title, raw.summary)) return null;
+  if (!raw.topics && !isEnglish(title, raw.summary)) return null;
   const published = Math.min(raw.published || now, now);
-  if (source.type !== 'hnclassic' && now - published > 400 * DAY) return null;
+  if (!raw.topics && source.type !== 'hnclassic' && now - published > 400 * DAY) return null;
   const url = cleanUrl(raw.url);
   const videoId = /^[\w-]{11}$/.test(raw.videoId || '') ? raw.videoId : url.match(/^https:\/\/(?:www\.youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{11})/)?.[1] || null;
   const kind = raw.kind || (videoId ? 'video' : 'article');
   // Video descriptions soon turn into links and sponsors, so only the opening counts.
   const summary = raw.summary || '', opening = videoId ? summary.slice(0, 200) : summary;
-  const mentioned = detectTopics(title, opening, raw.tags), fromLinkSite = LINK_SITES.has(source.type);
+  const mentioned = raw.topics ? {} : detectTopics(title, opening, raw.tags), fromLinkSite = LINK_SITES.has(source.type);
   // General link sites carry stories that aren't about tech.
   if (fromLinkSite && !Object.keys(mentioned).length) return null;
+  // An outage notice is only worth something on the day itself.
+  if (/^status\.|status\.(com|io)$/.test(new URL(url).hostname)) return null;
   // A search can return near misses, so its topic only counts when the story itself mentions it.
   const hints = JSON.parse(source.hints).filter((t) => !fromLinkSite || t in mentioned);
   const minutes = raw.minutes || (raw.words > 250 ? Math.round(raw.words / 220) : 0);
   return {
     url, kind, videoId, published, minutes, summary, title: title.slice(0, 300), author: raw.author || '', points: raw.points || 0, discuss: raw.discuss || '',
     image: videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : raw.image || '',
-    topics: detectTopics(title, opening, raw.tags, hints),
+    // Items from the collection come with topics that were checked by hand.
+    topics: raw.topics ? Object.fromEntries(raw.topics.map((t, i) => [t, i ? 0.8 : 1])) : detectTopics(title, opening, raw.tags, hints),
+    quality: raw.quality ?? estimateQuality(source, raw.points), proof: raw.proof || '', quote: raw.quote || '',
     depth: estimateDepth({ kind, title, summary: opening, minutes, sourceDepth: source.depth }),
     words: distinctiveWords(title),
   };
 }
 
-export async function createSourceRefresher(db, { download = downloadPage, log = console.log } = {}) {
-  await db.transaction(async (t) => { for (const s of BUILT_IN_SOURCES) await sources.addSharedSource(t, s); });
+export async function createSourceRefresher(db, { download = downloadPage, log = console.log, builtIn = BUILT_IN_SOURCES } = {}) {
+  await db.transaction(async (t) => { for (const s of builtIn) await sources.addSharedSource(t, s); });
 
   // Storing runs one source at a time, because two sources often carry the same item.
   let storing = Promise.resolve();
@@ -94,7 +99,8 @@ export async function createSourceRefresher(db, { download = downloadPage, log =
 
   let running = null;
   async function refreshDue(force) {
-    const due = await sources.findSourcesReadBefore(db, Date.now() - (force ? 6e4 : HALF_HOUR));
+    // The collection only changes with the app, so it isn't read every time.
+    const due = (await sources.findSourcesReadBefore(db, Date.now() - (force ? 6e4 : HALF_HOUR))).filter((s) => s.type !== 'collection' || s.error || Date.now() - s.fetched > DAY);
     let added = 0;
     const lane = async (queue, wait = 0) => { for (let s; (s = queue.shift());) { added += await readSource(s); if (wait && queue.length) await pause(wait); } };
     // arXiv and DEV limit how fast one client may ask, so each gets a slow lane of its own.

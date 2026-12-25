@@ -31,6 +31,8 @@ mark { background: var(--yellow); color: var(--yellow-ink); padding: 2px 6px; bo
 .item-text { flex: 1; min-width: 0; }
 .item h2 { font-size: 19px; line-height: 1.3; font-weight: 680; letter-spacing: -.01em; margin: 5px 0 4px; overflow-wrap: anywhere; }
 .item-summary { font-size: 15px; color: var(--soft-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.item-quote { margin: 4px 0 0; font-size: 15px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.item-proof { margin-top: 4px; font-size: 13px; color: var(--soft-ink); }
 .item .item-reason { margin-top: 8px; }
 .item .item-actions { margin: 8px 0 0 -8px; }
 .item [title=Discussion] .icon { display: none; }
@@ -53,8 +55,10 @@ mark { background: var(--yellow); color: var(--yellow-ink); padding: 2px 6px; bo
   .item-text { flex: 1; display: flex; flex-direction: column; padding: 14px 16px 10px; }
   .item h2 { order: 1; margin: 0; font-size: 16px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .item-details { order: 2; margin-top: 6px; }
-  .item-reason { order: 3; }
-  .item-actions { order: 4; margin: auto -8px 0; padding-top: 10px; gap: 2px; }
+  .item-quote { order: 3; margin-top: 8px; font-size: 14px; }
+  .item-proof { order: 4; }
+  .item-reason { order: 5; }
+  .item-actions { order: 6; margin: auto -8px 0; padding-top: 10px; gap: 2px; }
   /* The picture and badge already show these. */
   .depth-gauge, .detail-kind, .item-summary { display: none; }
   .detail-source::before { content: none !important; }

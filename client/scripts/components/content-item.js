@@ -41,7 +41,7 @@ export function contentItem(item, { canRate = true, onUnsave, coverLabel } = {})
   };
   const link = (props, ...children) => h('a', { href: item.url, target: '_blank', rel: 'noopener', onclick: open, onauxclick: (e) => { if (e.button === 1) markOpened(); }, ...props }, ...children);
 
-  const details = [['kind', KIND[item.kind]], ['source', item.source], ['time', timeAgo(item.published)], ['minutes', item.minutes ? `${item.minutes} min read` : '']].filter(([, text]) => text);
+  const details = [['kind', KIND[item.kind]], ['source', item.source], ['time', item.proof ? '' : timeAgo(item.published)], ['minutes', item.minutes ? `${item.minutes} min read` : '']].filter(([, text]) => text);
   const cover = link({ class: `item-cover ${item.image ? '' : 'without-image'}`, tabindex: '-1', 'aria-hidden': 'true' }, playable && h('span', { class: 'play-badge' }, icon('play')));
   const picture = item.image && h('img', { src: item.image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: () => { picture.replaceWith(textCover(item, coverLabel)); cover.classList.add('without-image'); } });
   cover.prepend(picture || textCover(item, coverLabel));
@@ -52,6 +52,8 @@ export function contentItem(item, { canRate = true, onUnsave, coverLabel } = {})
       h('p', { class: 'item-details' }, depthGauge(item.depth), details.map(([name, text]) => h('span', { class: `detail-${name}` }, text))),
       h('h2', {}, link({}, item.title)),
       item.summary && h('p', { class: 'item-summary' }, item.summary),
+      item.quote && h('blockquote', { class: 'item-quote' }, `“${item.quote}”`),
+      item.proof && h('p', { class: 'item-proof' }, item.proof),
       item.why && h('p', { class: 'item-reason' }, h('mark', {}, item.why)),
       h('div', { class: 'item-actions' },
         saveButton(item, { onUnsave }), noteButton(item),

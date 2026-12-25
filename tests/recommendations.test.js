@@ -5,12 +5,14 @@ import { detectTopics, estimateDepth, distinctiveWords } from '../server/recomme
 import { parseFeed, findFeedLink, findCoverImage, stripHtml } from '../server/sources/parse-rss.js';
 import { isEnglish } from '../server/sources/detect-english.js';
 import { buildProfile, rankItems, scoreItem } from '../server/recommendations/rank-items.js';
-import { cleanUrl } from '../server/sources/refresh-sources.js';
+import { estimateQuality, MIN_QUALITY } from '../server/recommendations/estimate-quality.js';
+import { sourceReaders } from '../server/sources/source-readers.js';
+import { cleanUrl, prepareItem } from '../server/sources/refresh-sources.js';
 import { isPrivate } from '../server/sources/download-page.js';
 
 const now = Date.now(), DAY = 864e5;
 let n = 0;
-const item = (title, o = {}) => ({ id: ++n, kind: 'article', title, published: now - DAY, points: 100, depth: 0.7, sources: [n], topics: detectTopics(title), words: distinctiveWords(title), ...o });
+const item = (title, o = {}) => ({ id: ++n, kind: 'article', title, published: now - DAY, points: 100, depth: 0.7, quality: 0.6, sources: [n], topics: detectTopics(title), words: distinctiveWords(title), ...o });
 
 test('titles are matched to the right topics', () => {
   const has = (t, id) => assert.ok(id in detectTopics(t), `${t} should be ${id}, got ${JSON.stringify(detectTopics(t))}`);
@@ -93,6 +95,29 @@ test('one source cannot fill the top of the feed', () => {
   const other = Array.from({ length: 10 }, (_, i) => item(`JVM story ${i}`, { sources: [2000 + i], points: 300 }));
   const top = rankItems([...same, ...other], p, { now }).slice(0, 8);
   assert.ok(top.filter((r) => r.item.sources[0] === 999).length <= 4);
+});
+
+test('quality is judged by who vouches for an item', () => {
+  const dev = { type: 'devto', depth: 0.35 }, hn = { type: 'hnsearch', depth: 0.6 }, blog = { type: 'rss', depth: 0.85 };
+  assert.ok(estimateQuality(dev, 3) < MIN_QUALITY && estimateQuality(dev, 300) > MIN_QUALITY);
+  assert.ok(estimateQuality(hn, 30) < MIN_QUALITY && estimateQuality(hn, 600) > 0.7);
+  assert.ok(estimateQuality(blog) > 0.65);
+  assert.ok(estimateQuality({ ...blog, owner: 1 }) > estimateQuality(blog));
+});
+
+test('unproven items stay out, and timeless ones beat average news', () => {
+  const p = buildProfile({ know: ['java'], learn: [] }, []);
+  const weak = item('Java loops', { quality: 0.2 }), news = item('Java 27 ships'), classic = item('How the JVM really works', { published: now - 2000 * DAY, quality: 0.95, proof: 'Shared by 40 people' });
+  const out = rankItems([weak, news, classic], p, { now }).map((r) => r.item);
+  assert.deepEqual(out, [classic, news]);
+  assert.equal(rankItems([weak], p, { now, minQuality: 0 }).length, 1);
+});
+
+test('the collection is well formed', async () => {
+  const { items } = await sourceReaders.collection();
+  const ready = items.map((i) => prepareItem(i, { type: 'collection', depth: 0.7, hints: '[]' }));
+  assert.ok(ready.every((i) => i && i.proof && i.quality >= 0.5 && i.quality <= 1 && Object.keys(i.topics).length && Object.keys(i.topics).every((t) => TOPICS.some((x) => x.id === t))));
+  assert.equal(new Set(ready.map((i) => i.url)).size, ready.length);
 });
 
 test('items shown many times without a click sink', () => {

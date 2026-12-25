@@ -1,22 +1,24 @@
 const DAY = 864e5;
 const places = (list) => list.map(() => '?').join(',');
 const splitIds = (text) => String(text || '').split(',').filter(Boolean).map(Number);
+// Sources whose items don't go stale, and may be older than anything else in the feed.
+const TIMELESS = `('collection')`;
 const SOURCE_IDS = `string_agg(CAST(s.id AS TEXT), ',') AS source_ids`;
 // Shared sources and the person's own, without the ones they turned off. Takes the user id twice.
 const VISIBLE = '(s.owner IS NULL OR s.owner = ?) AND s.id NOT IN (SELECT source_id FROM muted WHERE user_id = ?)';
 
 const toItem = (row) => ({
   id: row.id, url: row.url, kind: row.kind, title: row.title, summary: row.summary, author: row.author, image: row.image, videoId: row.video_id, published: row.published,
-  minutes: row.minutes, points: row.points, discuss: row.discuss, depth: row.depth, topics: JSON.parse(row.topics), words: JSON.parse(row.terms), sources: splitIds(row.source_ids),
+  minutes: row.minutes, points: row.points, discuss: row.discuss, depth: row.depth, quality: row.quality, proof: row.proof, quote: row.quote, topics: JSON.parse(row.topics), words: JSON.parse(row.terms), sources: splitIds(row.source_ids),
 });
 
-/** Items for the feed: recent, visible to this person, and not yet opened or dismissed. */
+/** Items for the feed: recent or timeless, visible to this person, and not yet opened or dismissed. */
 export async function findFeedItems(db, userId, kind) {
   const ofKind = kind ? 'i.kind = ?' : `i.kind <> 'reel'`;
   const rows = await db.many(`SELECT i.*, ${SOURCE_IDS} FROM items i JOIN item_sources x ON x.item_id = i.id JOIN sources s ON s.id = x.source_id
-    WHERE ${ofKind} AND i.published > ? AND s.type <> 'hnclassic' AND ${VISIBLE}
+    WHERE ${ofKind} AND (i.published > ? OR s.type IN ${TIMELESS}) AND s.type <> 'hnclassic' AND ${VISIBLE}
       AND i.id NOT IN (SELECT item_id FROM events WHERE user_id = ? AND type IN ('open','read','hide','less'))
-    GROUP BY i.id ORDER BY i.published DESC LIMIT 4000`, ...(kind ? [kind] : []), Date.now() - (kind ? 365 : 180) * DAY, userId, userId, userId);
+    GROUP BY i.id ORDER BY i.quality DESC, i.published DESC LIMIT 6000`, ...(kind ? [kind] : []), Date.now() - (kind ? 365 : 180) * DAY, userId, userId, userId);
   return rows.map(toItem);
 }
 export async function findAllVisibleItems(db, userId) {
@@ -37,10 +39,13 @@ export async function storeItem(db, item, sourceId) {
   let id = (await db.one('SELECT id FROM items WHERE url = ?', item.url))?.id;
   const added = !id;
   if (added) {
-    ({ id } = await db.one('INSERT INTO items(url, kind, title, summary, author, image, video_id, published, minutes, points, discuss, depth, topics, terms) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
-      item.url, item.kind, item.title, item.summary, item.author, item.image, item.videoId, item.published, item.minutes, item.points, item.discuss, item.depth, JSON.stringify(item.topics), JSON.stringify(item.words)));
+    ({ id } = await db.one('INSERT INTO items(url, kind, title, summary, author, image, video_id, published, minutes, points, discuss, depth, topics, terms, quality, proof, quote) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
+      item.url, item.kind, item.title, item.summary, item.author, item.image, item.videoId, item.published, item.minutes, item.points, item.discuss, item.depth, JSON.stringify(item.topics), JSON.stringify(item.words), item.quality, item.proof, item.quote));
   } else {
     await db.run(`UPDATE items SET points = ?, discuss = CASE WHEN discuss = '' THEN ? ELSE discuss END WHERE id = ? AND points < ?`, item.points, item.discuss, id, item.points);
+    // Two sources can carry one item. The best estimate counts, and so do topics that were checked by hand.
+    await db.run('UPDATE items SET quality = ? WHERE id = ? AND quality < ?', item.quality, id, item.quality);
+    if (item.proof) await db.run('UPDATE items SET proof = ?, quote = ?, topics = ?, discuss = ? WHERE id = ?', item.proof, item.quote, JSON.stringify(item.topics), item.discuss, id);
   }
   await db.run('INSERT INTO item_sources(item_id, source_id) VALUES(?,?) ON CONFLICT DO NOTHING', id, sourceId);
   return { id, added };
@@ -51,7 +56,7 @@ export const saveItemImage = (db, id, image) => db.run('UPDATE items SET image =
 /** Drops old items that nobody touched, so the database stays small. */
 export async function deleteOldItems(db) {
   await db.run(`DELETE FROM items WHERE published < ? AND id NOT IN (SELECT item_id FROM saved) AND id NOT IN (SELECT item_id FROM events) AND id NOT IN (SELECT item_id FROM notes WHERE item_id IS NOT NULL)
-    AND id NOT IN (SELECT x.item_id FROM item_sources x JOIN sources s ON s.id = x.source_id WHERE s.type = 'hnclassic')`, Date.now() - 400 * DAY);
+    AND id NOT IN (SELECT x.item_id FROM item_sources x JOIN sources s ON s.id = x.source_id WHERE s.type = 'hnclassic' OR s.type IN ${TIMELESS})`, Date.now() - 400 * DAY);
   await db.run('DELETE FROM seen WHERE at < ?', Date.now() - 90 * DAY);
 }
 

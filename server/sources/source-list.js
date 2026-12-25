@@ -5,7 +5,10 @@ const rss = (ref, title, depth, ...hints) => ({ type: 'rss', ref, title, depth, 
 const yt = (ref, title, depth, ...hints) => ({ type: 'youtube', ref, title, depth, hints });
 
 export const BUILT_IN_SOURCES = [
+  { type: 'collection', ref: 'hacker-news-favourites', title: 'Hacker News favourites', depth: 0.7, hints: [] },
   { type: 'hn', ref: 'front', title: 'Hacker News', depth: 0.5, hints: [] },
+  { type: 'hnbest', ref: 'month', title: 'Hacker News: best of the month', depth: 0.6, hints: [] },
+  { type: 'hnvideos', ref: 'year', title: 'Hacker News: videos of the year', depth: 0.65, hints: [] },
   { type: 'rss', ref: 'https://lobste.rs/rss', title: 'Lobsters', depth: 0.6, hints: [] },
   rss('https://blog.cloudflare.com/rss/', 'Cloudflare Blog', 0.65, 'networking'),
   rss('https://netflixtechblog.com/feed', 'Netflix TechBlog', 0.75, 'distributed'),
