@@ -1,0 +1,78 @@
+/* Articles, videos and papers. One element, two layouts:
+   the default is the compact list, and [data-layout=tiles] on <html> turns it into a grid. */
+
+/* ----- both layouts ----- */
+.item h2 a { text-decoration: none; }
+.item h2 a:hover { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+.item.opened h2 { color: var(--soft-ink); font-weight: 600; }
+.item-details { font-size: 13px; color: var(--soft-ink); overflow-wrap: anywhere; }
+.item-details > span + span:not(:nth-child(2))::before { content: ' · '; }
+.item-reason { font-size: 13px; }
+.item-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.item-actions :is(button, .button) { border-color: transparent; padding: 0 8px; color: var(--soft-ink); font-size: 13px; }
+.item-actions :is(button, .button):hover { color: var(--ink); }
+.item-actions .icon { width: 16px; height: 16px; }
+.item-actions [aria-pressed=true] { color: var(--blue); }
+.item-actions [aria-pressed=true] .icon { fill: currentColor; }
+mark { background: var(--yellow); color: var(--yellow-ink); padding: 2px 6px; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.item-cover { position: relative; display: block; text-decoration: none; overflow: hidden; background: var(--tint); }
+.item-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.play-badge { position: absolute; left: 8px; bottom: 8px; width: 30px; height: 30px; border-radius: 50%; background: rgb(0 0 0 / .72); color: #fff; display: grid; place-items: center; }
+.play-badge .icon { width: 14px; height: 14px; fill: currentColor; }
+.depth-gauge { display: inline-flex; gap: 2px; margin-right: 8px; vertical-align: -1px; align-items: flex-start; }
+.depth-gauge i { width: 4px; height: 12px; border-radius: 1px; background: var(--line); }
+.depth-gauge .filled { background: var(--blue); }
+.list-end { text-align: center; color: var(--soft-ink); padding: 28px 0; font-size: 14px; min-height: 60px; }
+.placeholder { border-radius: 8px; background: var(--tint); animation: pulse 1.2s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: .45; } }
+
+/* ----- list ----- */
+.item { display: flex; gap: 20px; padding: 20px 0; border-bottom: 1px solid var(--line); }
+.item-text { flex: 1; min-width: 0; }
+.item h2 { font-size: 19px; line-height: 1.3; font-weight: 680; letter-spacing: -.01em; margin: 5px 0 4px; overflow-wrap: anywhere; }
+.item-summary { font-size: 15px; color: var(--soft-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.item .item-reason { margin-top: 8px; }
+.item .item-actions { margin: 8px 0 0 -8px; }
+.item [title=Discussion] .icon { display: none; }
+.item-cover { flex: none; width: 168px; height: 95px; border-radius: 8px; margin-top: 4px; }
+.item-cover.without-image { display: none; }
+.placeholder { height: 92px; margin: 20px 0; }
+@media (max-width: 760px) {
+  .item { gap: 12px; flex-wrap: wrap; }
+  .item-text { flex-basis: 100%; }
+  .item-cover { order: -1; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+}
+
+/* ----- tiles ----- */
+[data-layout=tiles] .items {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 264px), 1fr)); gap: 24px 20px; padding-top: 20px;
+  &.loading { grid-column: 1 / -1; padding: 0; }
+  .item { flex-flow: column nowrap; gap: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: light-dark(#fff, #151a26); transition: border-color .15s, box-shadow .15s; }
+  .item:hover { border-color: light-dark(#b9c5dd, #465372); box-shadow: 0 6px 18px -8px rgb(20 40 90 / .22); }
+  .item-cover, .item-cover.without-image { display: block; order: -1; width: 100%; height: auto; aspect-ratio: 16 / 9; margin: 0; border-radius: 0; }
+  .item-text { flex: 1; display: flex; flex-direction: column; padding: 14px 16px 10px; }
+  .item h2 { order: 1; margin: 0; font-size: 16px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .item-details { order: 2; margin-top: 6px; }
+  .item-reason { order: 3; }
+  .item-actions { order: 4; margin: auto -8px 0; padding-top: 10px; gap: 2px; }
+  /* The picture and badge already show these. */
+  .depth-gauge, .detail-kind, .item-summary { display: none; }
+  .detail-source::before { content: none !important; }
+  .item-actions :is(button, .button) { width: 36px; padding: 0; }
+  .item-actions .icon { width: 18px; height: 18px; }
+  [title=Discussion] { margin-left: auto; }
+  [title=Discussion] .icon { display: block; }
+  .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .placeholder { height: auto; aspect-ratio: 1; margin: 0; border-radius: 12px; }
+}
+/* Covers for items without a picture. Each group of topics has its own colour. */
+.text-cover { --cover: light-dark(#e6ecf8, #222c42); --cover-ink: light-dark(#1c3f94, #b9ccff); display: flex; align-items: flex-end; height: 100%; padding: 16px; background: var(--cover); color: var(--cover-ink); font-size: 25px; line-height: 1.1; overflow-wrap: anywhere; font-weight: 780; letter-spacing: -.03em; }
+.text-cover.smaller { font-size: 19px; }
+.without-image .play-badge { inset: 12px auto auto 12px; }
+.text-cover[data-group=Languages] { --cover: light-dark(#dfe8ff, #1f2c50); --cover-ink: light-dark(#1b3b8c, #b8caff); }
+.text-cover[data-group=Backend] { --cover: light-dark(#d9f0ea, #143a35); --cover-ink: light-dark(#0c5347, #a3e3d4); }
+.text-cover[data-group=Frontend] { --cover: light-dark(#dcf0fb, #143549); --cover-ink: light-dark(#0b4f74, #a5dcf8); }
+.text-cover[data-group=Data] { --cover: light-dark(#e9e4fb, #2d2650); --cover-ink: light-dark(#47319a, #cbbfff); }
+.text-cover[data-group=Systems] { --cover: light-dark(#fbe6dc, #482a1d); --cover-ink: light-dark(#8a3512, #ffc7ad); }
+.text-cover[data-group=Platform] { --cover: light-dark(#e2efd6, #283a1b); --cover-ink: light-dark(#37591a, #c5e4a8); }
+.text-cover[data-group=AI] { --cover: light-dark(#fbe1ee, #481f36); --cover-ink: light-dark(#8c1c57, #ffbddc); }
