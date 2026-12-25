@@ -1,38 +1,52 @@
 /* The frame around every page: navigation, top bar and toolbar. */
-.app-frame { display: grid; grid-template-columns: 208px minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; }
-.navigation { position: sticky; top: 0; height: 100vh; height: 100dvh; padding: 16px 12px; background: var(--tint); display: flex; flex-direction: column; gap: 2px; }
-.navigation .brand { padding: 0 12px 18px; }
-.navigation a:not(.brand) { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border-radius: 8px; text-decoration: none; font-weight: 550; font-size: 15px; color: var(--soft-ink); }
-.navigation a:not(.brand):hover { color: var(--ink); background: var(--line); }
-.navigation a:not(.brand)[aria-current] { background: var(--page); color: var(--blue); font-weight: 700; }
+.app-frame { min-height: 100vh; min-height: 100dvh; }
+.navigation { display: flex; align-items: center; gap: clamp(24px, 4vw, 56px); height: var(--navigation-height); padding: 0 var(--side-space); }
+.navigation a { white-space: nowrap; }
+.navigation a:not(.brand) { display: flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 500; font-size: 15px; color: var(--soft-ink); }
+.navigation a:not(.brand) + a { margin-left: calc(clamp(18px, 2.2vw, 30px) - clamp(24px, 4vw, 56px)); }
+.navigation a:not(.brand):is(:hover, [aria-current]) { color: var(--ink); }
+.navigation .icon { display: none; }
 
-.top-bar { position: sticky; top: 0; z-index: 4; height: var(--top-bar-height); padding: 0 24px 0 28px; display: grid; grid-template-columns: 1fr minmax(0, 480px) 1fr; gap: 16px; align-items: center; background: var(--page); }
-.top-bar h1 { font-size: 21px; white-space: nowrap; }
-#notes-button { justify-self: end; }
-#notes-button { background: var(--yellow); border-color: var(--yellow); color: var(--yellow-ink); min-height: 38px; padding: 0 14px; font-weight: 650; }
-#notes-button:hover, #notes-button[aria-expanded=true] { background: var(--yellow-hover); border-color: var(--yellow-hover); }
+.top-bar { position: sticky; top: 0; z-index: 4; height: var(--top-bar-height); padding: 0 var(--side-space); display: flex; gap: 24px; align-items: center; background: var(--page); }
+.top-bar h1 { flex: 1; font-size: 48px; line-height: 1; letter-spacing: -.04em; white-space: nowrap; }
+.top-bar .search-bar { flex: 0 1 380px; }
+#notes-button { padding: 0; border: 0; min-height: 44px; font-size: 15px; outline-offset: 4px; }
+#notes-button:hover, #notes-button[aria-expanded=true] { background: none; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 8px; }
 
-.page { width: 100%; max-width: 820px; margin: 0 auto; padding: 0 28px 80px; }
-[data-layout=tiles] .page:is(.feed-page, .news-page, .search-page, .saved-page, .deep-dives-page) { max-width: 1440px; }
+.page { width: 100%; max-width: 860px; padding: 0 var(--side-space) 80px; }
+.page:is(.feed-page, .news-page, .search-page, .saved-page, .deep-dives-page) { max-width: 2200px; }
 .page.reels-page { max-width: none; padding: 0; }
-.toolbar { position: sticky; top: var(--top-bar-height); z-index: 3; background: var(--page); display: flex; gap: 12px; align-items: center; min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.toolbar select { height: 36px; font-size: 14px; max-width: 190px; }
+.toolbar { position: sticky; top: var(--top-bar-height); z-index: 3; background: var(--page); display: flex; gap: 12px 28px; align-items: center; min-height: 56px; padding: 8px 0; }
+.toolbar select { height: 40px; padding: 0; border: 0; font-size: 15px; font-weight: 500; color: var(--soft-ink); max-width: 190px; }
+.toolbar select:hover { color: var(--ink); }
 .toolbar-end { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; }
-.layout-toggle button { width: 36px; padding: 0; }
+.layout-toggle { gap: 0; }
+.layout-toggle button { width: 40px; }
 .spinning .icon { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 760px) {
-  .app-frame { display: block; }
-  .navigation { position: fixed; z-index: 6; inset: auto 0 0; height: auto; flex-direction: row; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); gap: 0; }
+  :root { --side-space: 16px; --top-bar-height: 60px; }
+  .navigation { background: var(--page); position: fixed; z-index: 6; inset: auto 0 0; height: auto; flex-direction: row; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); gap: 0; }
   .navigation .brand { display: none; }
+  .navigation a:not(.brand) + a { margin: 0; }
+  .navigation .icon { display: block; }
   .navigation a:not(.brand) { flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 2px; height: 50px; padding: 0; font-size: 11px; }
-  .top-bar { padding: 0 16px; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+  .top-bar { gap: 16px; }
+  .top-bar .search-bar { flex: 1; }
   /* The navigation below already shows the name of the page. */
   .top-bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .page { padding: 0 16px 110px; }
-  .toolbar { flex-wrap: wrap; gap: 8px; }
+  .page { padding-bottom: 110px; }
+  .toolbar { flex-wrap: wrap; gap: 0 8px; }
   :is(.feed-page, .news-page, .search-page) .button-group:first-child { flex: 1 1 100%; }
-  :is(.feed-page, .news-page, .search-page) .button-group:first-child button { flex: 1; padding: 0 6px; }
+  :is(.feed-page, .news-page, .search-page) .button-group:first-child button { flex: 1; padding: 0; gap: 4px; }
+  :is(.feed-page, .news-page, .search-page) .button-group:first-child { gap: 8px; }
   .toolbar select { flex: 1; max-width: none; }
+}
+
+/* On wide screens the page makes room for the notes, so you can read and write side by side. */
+@media (min-width: 1100px) {
+  .app-frame { transition: padding .28s cubic-bezier(.2, .8, .2, 1); }
+  .notes-open .app-frame { padding-right: var(--panel-width); }
+  .notes-open { --side-space: 40px; }
 }
