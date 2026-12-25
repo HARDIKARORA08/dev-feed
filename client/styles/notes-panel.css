@@ -2,7 +2,7 @@
 .notes-panel { position: fixed; z-index: 10; inset: 0 0 0 auto; width: min(var(--panel-width), 100vw); display: flex; flex-direction: column; background: var(--tint); box-shadow: -14px 0 36px -18px rgb(0 0 0 / .4); transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility .28s; }
 .notes-panel[inert] { transform: translateX(100%); visibility: hidden; box-shadow: none; }
 .notes-panel:focus { outline: 0; }
-.notes-panel > header { display: flex; align-items: center; justify-content: space-between; height: var(--navigation-height); padding: 0 12px 0 24px; flex: none; }
+.notes-panel > header { display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 12px 0 24px; flex: none; }
 .tabs { display: flex; gap: 20px; align-self: stretch; }
 .tabs button { border: 0; padding: 0; font-size: 15px; color: var(--soft-ink); }
 .tabs button:hover { background: none; color: var(--ink); }

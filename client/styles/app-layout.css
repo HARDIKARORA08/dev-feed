@@ -8,7 +8,7 @@
 .navigation .icon { display: none; }
 
 .top-bar { position: sticky; top: 0; z-index: 4; height: var(--top-bar-height); padding: 0 var(--side-space); display: flex; gap: 24px; align-items: center; background: var(--page); }
-.top-bar h1 { flex: 1; font-size: 48px; line-height: 1; letter-spacing: -.04em; white-space: nowrap; }
+.top-bar h1 { flex: 1; font-size: 34px; line-height: 1; letter-spacing: -.04em; white-space: nowrap; }
 .top-bar .search-bar { flex: 0 1 380px; }
 #notes-button { padding: 0; border: 0; min-height: 44px; font-size: 15px; outline-offset: 4px; }
 #notes-button:hover, #notes-button[aria-expanded=true] { background: none; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 8px; }
@@ -16,7 +16,7 @@
 .page { width: 100%; max-width: 860px; padding: 0 var(--side-space) 80px; }
 .page:is(.feed-page, .news-page, .search-page, .saved-page, .deep-dives-page) { max-width: 2200px; }
 .page.reels-page { max-width: none; padding: 0; }
-.toolbar { position: sticky; top: var(--top-bar-height); z-index: 3; background: var(--page); display: flex; gap: 12px 28px; align-items: center; min-height: 56px; padding: 8px 0; }
+.toolbar { position: sticky; top: var(--top-bar-height); z-index: 3; background: var(--page); display: flex; gap: 12px 28px; align-items: center; min-height: 48px; padding: 4px 0; }
 .toolbar select { height: 40px; padding: 0; border: 0; font-size: 15px; font-weight: 500; color: var(--soft-ink); max-width: 190px; }
 .toolbar select:hover { color: var(--ink); }
 .toolbar-end { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; }
@@ -48,5 +48,5 @@
 @media (min-width: 1100px) {
   .app-frame { transition: padding .28s cubic-bezier(.2, .8, .2, 1); }
   .notes-open .app-frame { padding-right: var(--panel-width); }
-  .notes-open { --side-space: 40px; }
+  .notes-open { --side-space: 28px; }
 }
