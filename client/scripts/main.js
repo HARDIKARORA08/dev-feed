@@ -3,6 +3,7 @@ import { myTopics, state } from './app-state.js';
 import { forgetUnsaved } from './autosave.js';
 import { applyLayout } from './components/layout-toggle.js';
 import { createNotesPanel, toggleNotes } from './components/notes-panel.js';
+import { createSearchBar } from './components/search-bar.js';
 import { emptyMessage, find, h, icon } from './page-helpers.js';
 import { showBackgroundPage } from './pages/background-page.js';
 import { showDeepDivesPage } from './pages/deep-dives-page.js';
@@ -10,6 +11,7 @@ import { showFeedPage } from './pages/feed-page.js';
 import { showNewsPage } from './pages/news-page.js';
 import { showReelsPage } from './pages/reels-page.js';
 import { showSavedPage } from './pages/saved-page.js';
+import { showSearchPage } from './pages/search-page.js';
 import { showSettingsPage } from './pages/settings-page.js';
 import { showSignInPage } from './pages/sign-in-page.js';
 import { api, whenSignedOut } from './server-api.js';
@@ -21,9 +23,10 @@ const PAGES = {
   'deep-dives': { name: 'Deep dives', show: showDeepDivesPage },
   saved: { name: 'Saved', show: showSavedPage },
   settings: { name: 'Settings', show: (page) => showSettingsPage(page, { onSignOut: signedOut }) },
+  search: { name: 'Search', show: showSearchPage, inNavigation: false },
 };
 // Each page returns a function that tidies up when you leave it.
-let leavePage;
+let leavePage, searchBar;
 
 function showPage() {
   if (!state.account || !find('#page')) return;
@@ -34,6 +37,7 @@ function showPage() {
   find('#page-title').textContent = PAGES[id].name;
   document.title = `${PAGES[id].name} | Dev Daily`;
   scrollTo(0, 0);
+  searchBar.show(id === 'search' && detail ? decodeURIComponent(detail) : '');
   const page = find('#page');
   page.className = `page ${id}-page`;
   leavePage = PAGES[id].show(page, detail && decodeURIComponent(detail));
@@ -45,10 +49,11 @@ function start() {
   if (!myTopics().length) { showBackgroundPage({ onDone: start }); return; }
   applyLayout();
   const notesPanel = createNotesPanel();
+  searchBar = createSearchBar();
   find('#app').replaceChildren(h('div', { class: 'app-frame' },
-    h('nav', { class: 'navigation', 'aria-label': 'Main' }, h('a', { class: 'brand', href: '#feed' }, 'Dev Daily'), Object.entries(PAGES).map(([id, { name }]) => h('a', { href: `#${id}`, 'data-page': id }, icon(id), h('span', {}, name)))),
+    h('nav', { class: 'navigation', 'aria-label': 'Main' }, h('a', { class: 'brand', href: '#feed' }, 'Dev Daily'), Object.entries(PAGES).filter(([, { inNavigation = true }]) => inNavigation).map(([id, { name }]) => h('a', { href: `#${id}`, 'data-page': id }, icon(id), h('span', {}, name)))),
     h('div', { class: 'content' },
-      h('header', { class: 'top-bar' }, h('h1', { id: 'page-title' }), h('button', { type: 'button', id: 'notes-button', 'aria-expanded': 'false', 'aria-controls': 'notes-panel', onclick: toggleNotes }, icon('notes'), 'Notes')),
+      h('header', { class: 'top-bar' }, h('h1', { id: 'page-title' }), searchBar.element, h('button', { type: 'button', id: 'notes-button', 'aria-expanded': 'false', 'aria-controls': 'notes-panel', onclick: toggleNotes }, icon('notes'), 'Notes')),
       h('main', { id: 'page' })),
     notesPanel.element));
   showPage();

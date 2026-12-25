@@ -6,7 +6,7 @@ import { noteButton, rateButton, recordEvent, saveButton } from './item-actions.
 import { openVideo } from './video-dialog.js';
 import { canPlay } from './video-player.js';
 
-const KIND = { article: 'Article', video: 'Video', reel: 'Reel', paper: 'Paper' };
+export const KIND = { article: 'Article', video: 'Video', reel: 'Reel', paper: 'Paper' };
 
 // The article that was just opened, to tell a real read from a quick bounce.
 let reading = null;
@@ -32,23 +32,27 @@ function textCover(item, label) {
 }
 
 /** How much attention a news story got: votes, and the other sites that covered it. */
-function coverage({ votes, alsoOn, moreSites }) {
+function coverage({ votes, alsoOn = [], moreSites }) {
   const links = alsoOn.flatMap(({ site, url }, i) => [i ? ', ' : '', h('a', { href: url, target: '_blank', rel: 'noopener' }, site)]);
   return h('p', { class: 'item-proof' }, votes ? `${votes.toLocaleString('en')} points on Hacker News${links.length ? '. ' : ''}` : '', links.length ? 'Also on ' : '', links, moreSites ? ` and ${moreSites} more` : '');
 }
 
-export function contentItem(item, { canRate = true, onUnsave, coverLabel } = {}) {
-  const el = h('article', { class: `item ${item.opened ? 'opened' : ''}`, 'data-id': String(item.id) });
-  const playable = canPlay(item);
-  const markOpened = () => { el.classList.add('opened'); recordEvent(item, 'open'); };
+/** A link that plays a video here, and opens anything else in a new tab. */
+export function itemLink(item, { onOpened = () => {}, ...props }, ...children) {
+  const markOpened = () => { onOpened(); recordEvent(item, 'open'); };
   const open = (e) => {
-    if (playable && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openVideo(item); } else reading = { item };
+    if (canPlay(item) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openVideo(item); } else reading = { item };
     markOpened();
   };
-  const link = (props, ...children) => h('a', { href: item.url, target: '_blank', rel: 'noopener', onclick: open, onauxclick: (e) => { if (e.button === 1) markOpened(); }, ...props }, ...children);
+  return h('a', { href: item.url, target: '_blank', rel: 'noopener', onclick: open, onauxclick: (e) => { if (e.button === 1) markOpened(); }, ...props }, ...children);
+}
+
+export function contentItem(item, { canRate = true, onUnsave, coverLabel } = {}) {
+  const el = h('article', { class: `item ${item.opened ? 'opened' : ''}`, 'data-id': String(item.id) });
+  const link = (props, ...children) => itemLink(item, { onOpened: () => el.classList.add('opened'), ...props }, ...children);
 
   const details = [['kind', KIND[item.kind]], ['source', item.source], ['time', item.proof ? '' : timeAgo(item.published)], ['minutes', item.minutes ? `${item.minutes} min read` : '']].filter(([, text]) => text);
-  const cover = link({ class: `item-cover ${item.image ? '' : 'without-image'}`, tabindex: '-1', 'aria-hidden': 'true' }, playable && h('span', { class: 'play-badge' }, icon('play')));
+  const cover = link({ class: `item-cover ${item.image ? '' : 'without-image'}`, tabindex: '-1', 'aria-hidden': 'true' }, canPlay(item) && h('span', { class: 'play-badge' }, icon('play')));
   const picture = item.image && h('img', { src: item.image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: () => { picture.replaceWith(textCover(item, coverLabel)); cover.classList.add('without-image'); } });
   cover.prepend(picture || textCover(item, coverLabel));
 

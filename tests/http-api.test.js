@@ -24,6 +24,10 @@ async function setup({ withCollection = false, ...opts } = {}) {
     if (url === 'https://mine.dev/feed') return FEED('Mine', [['Private Java post', 'https://mine.dev/1']]);
     if (url === 'https://inside.java/1') return '<meta property="og:image" content="https://inside.java/cover.png">';
     if (url.includes('inside.java')) return FEED('Inside Java', [['JVM internals deep dive', 'https://inside.java/1'], ['Java records', 'https://inside.java/2']]);
+    if (url.startsWith('https://export.arxiv.org/api/query?search_query=all:')) return `<feed><entry><title>Tracing collectors compared</title><id>http://arxiv.org/abs/1</id><published>2020-01-01T00:00:00Z</published><summary>On the jvm.</summary></entry></feed>`;
+    if (url.includes('points%3E3') || url.includes('points%3E20')) return JSON.stringify({ hits: [
+      { objectID: '8', title: 'Tuning the JVM', url: 'https://old.dev/tuning', points: 90, created_at_i: 1400000000 },
+      { objectID: '9', title: 'JVM internals talk', url: 'https://www.youtube.com/watch?v=abcdefghijk', points: 90, created_at_i: 1400000000, author: 'someone' }] });
     if (url.includes('points%3E150')) return JSON.stringify({ hits: [{ objectID: '1', title: 'How the JVM works', url: 'https://old.dev/jvm', points: 900, created_at_i: 1500000000 }, { objectID: '2', title: 'My garden', url: 'https://old.dev/g', points: 900, created_at_i: 1500000000 }] });
     throw new Error('offline');
   };
@@ -105,6 +109,40 @@ test('deep dives add all-time classics on the topic and drop the rest', async (t
   const titles = (await a('GET', '/api/deep?topic=java')).stages.flatMap((x) => x.items.map((i) => i.title));
   assert.ok(titles.includes('How the JVM works'));
   assert.ok(!titles.includes('My garden'));
+});
+
+test('search: stored items first, then live ones, which stay out of the feed', async (t) => {
+  const s = await setup(); t.after(s.done);
+  const a = s.client(), b = s.client(); await join(a, 'ana'); await join(b, 'ben');
+  await a('POST', '/api/sources', { url: 'mine.dev' });
+  const search = async (c, query) => { const r = await c('GET', `/api/search?${query}`); return { ...r, titles: r.items?.map((i) => i.title) }; };
+  assert.deepEqual((await search(a, 'q=jvm')).titles, ['JVM internals deep dive']);
+  assert.ok((await search(a, 'q=private+post')).titles.includes('Private Java post'));
+  assert.deepEqual((await search(b, 'q=private+post')).titles, []);
+  assert.deepEqual((await search(a, 'q=intern&typing=1')).titles, ['JVM internals deep dive']);
+  assert.equal((await search(a, 'q=100%25_')).status, 200);
+  assert.equal((await a('GET', '/api/search')).status, 400);
+  assert.equal((await a('POST', '/api/search', { query: ' ?! ' })).status, 400);
+
+  const feedBefore = (await b('GET', '/api/feed')).items.length;
+  assert.deepEqual(await a('POST', '/api/search', { query: ' jvm ' }), { status: 200, failed: [], recentSearches: ['jvm'] });
+  const all = await search(a, 'q=jvm');
+  assert.deepEqual(all.counts, { article: 2, video: 1, paper: 1 });
+  assert.equal(all.total, 4);
+  assert.deepEqual((await search(a, 'q=jvm&kind=paper')).titles, ['Tracing collectors compared']);
+  assert.deepEqual((await search(a, 'q=jvm&start=3')).items.length, 1);
+  assert.equal((await b('GET', '/api/feed')).items.length, feedBefore);
+  assert.ok(!(await a('GET', '/api/sources')).sources.some((x) => x.type === 'search'));
+
+  // Results are years old, and still there after the next clean-up.
+  await a('POST', '/api/refresh', {});
+  const [video] = (await search(a, 'q=jvm&kind=video')).items;
+  assert.equal((await a('PUT', `/api/items/${video.id}/saved`, { saved: true })).status, 200);
+
+  await a('POST', '/api/search', { query: 'records' }); await a('POST', '/api/search', { query: 'JVM' });
+  assert.deepEqual((await a('GET', '/api/me')).prefs.recentSearches, ['JVM', 'records']);
+  assert.deepEqual((await b('GET', '/api/me')).prefs.recentSearches, undefined);
+  assert.deepEqual((await a('DELETE', '/api/search/recent', {})).recentSearches, []);
 });
 
 test('a source one person adds stays private to them', async (t) => {

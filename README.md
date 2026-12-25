@@ -60,6 +60,16 @@ The News page shows what happened today, this week or this month. The code is in
 
 News stays out of the main feed, and is deleted after 70 days unless you saved, opened or noted it.
 
+## How search works
+
+The field at the top of every page searches titles, summaries, authors, sources and topics. Press `/` to jump to it. A panel shows the best matches while you type, and Enter opens the full results. The code is in `server/search/`.
+
+1. **Your collection first.** `match-query.js` wants every word to match. The name of a topic, such as "distributed systems", also finds items about it that never use those words. The order comes from where the words are, then quality, your topics and age.
+2. **Then further.** Pressing Enter also sends the words to Hacker News (articles and videos from all years) and arXiv (computer science papers), in `live-search.js`. Nothing about you is sent. The same words are looked up at most once an hour.
+3. **What it finds stays out of the feed.** You can save, note and rate it like anything else. Results more than 400 days old are deleted 30 days after the last search that found them, unless you did.
+
+There is no search of YouTube itself, because that needs an API key. Videos come from your channels, the collection and Hacker News.
+
 ## Moving to PostgreSQL
 
 The app uses SQLite, a relational database in one file. The same SQL runs on PostgreSQL, so moving takes three steps:
@@ -75,10 +85,11 @@ All SQL is in `server/database/`. To change a table, add a step to the end of `m
 | Folder | What is there |
 | --- | --- |
 | `server/start.js` | Starts everything |
-| `server/routes/` | What each API address does: accounts, feed, news, notes, sources |
+| `server/routes/` | What each API address does: accounts, feed, news, notes, search, sources |
 | `server/database/` | Tables, migrations and all queries |
 | `server/news/` | The News page: grouping, ranking and buzz |
 | `server/recommendations/` | Topics, depth, ranking and deep dives |
+| `server/search/` | Search: matching, order and the live sites |
 | `server/sources/` | The list of sources, how each kind is read, and the half-hourly refresh |
 | `server/accounts/` | Passwords and sessions |
 | `client/scripts/pages/` | One file for each page |

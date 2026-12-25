@@ -1,0 +1,30 @@
+/* The search field in the top bar, and the panel that opens below it. */
+.search-bar { position: relative; min-width: 0; }
+.search-field { display: flex; align-items: center; height: 40px; padding: 0 4px 0 12px; gap: 8px; border: 1px solid transparent; border-radius: 10px; background: var(--tint); color: var(--soft-ink); }
+.search-field:hover { border-color: var(--line); }
+.search-field:focus-within { border-color: var(--blue); background: var(--page); box-shadow: 0 0 0 1px var(--blue); }
+.search-field input[type=search] { flex: 1; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: var(--ink); appearance: none; }
+.search-field input:focus { outline: 0; }
+.search-field input::-webkit-search-cancel-button { display: none; }
+.search-field kbd { flex: none; margin-right: 6px; padding: 0 7px; border: 1px solid var(--line); border-radius: 5px; font: inherit; font-size: 13px; line-height: 20px; }
+.search-field:focus-within kbd, .search-field:has(input:not(:placeholder-shown)) kbd { display: none; }
+.search-field .icon-button { width: 32px; min-height: 32px; }
+.search-field:has(input:placeholder-shown) .icon-button { display: none; }
+
+.search-panel { position: absolute; z-index: 8; inset: calc(100% + 8px) 0 auto; max-height: min(560px, calc(100dvh - 90px)); overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--page); box-shadow: 0 16px 40px -12px rgb(20 40 90 / .3); }
+.search-panel h2 { padding: 8px 10px 4px; font-size: 13px; font-weight: 600; color: var(--soft-ink); }
+.search-panel-heading { display: flex; justify-content: space-between; align-items: baseline; padding-right: 10px; }
+.search-panel-heading button { min-height: 28px; font-size: 13px; }
+.search-option { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 7px 10px; border-radius: 8px; text-decoration: none; cursor: pointer; }
+.search-option > .icon { color: var(--soft-ink); }
+.search-option:hover { background: var(--tint); }
+.search-option.active { background: var(--tint); box-shadow: inset 0 0 0 1px var(--line); }
+.search-option > span { min-width: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.search-option strong { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.search-option small { display: block; font-size: 13px; color: var(--soft-ink); }
+.search-panel .hint { padding: 8px 10px; }
+@media (max-width: 760px) {
+  .search-field kbd { display: none; }
+  .search-panel { position: fixed; inset: calc(var(--top-bar-height) + 2px) 8px auto; max-height: calc(100dvh - 76px); }
+}
+@media (max-width: 1240px) and (min-width: 1100px) { .notes-open .search-field kbd { display: none; } }

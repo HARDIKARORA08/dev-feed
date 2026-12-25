@@ -17,13 +17,13 @@ const toItem = (row) => ({
 export async function findFeedItems(db, userId, kind) {
   const ofKind = kind ? 'i.kind = ?' : `i.kind <> 'reel'`;
   const rows = await db.many(`SELECT i.*, ${SOURCE_IDS} FROM items i JOIN item_sources x ON x.item_id = i.id JOIN sources s ON s.id = x.source_id
-    WHERE ${ofKind} AND (i.published > ? OR s.type IN ${TIMELESS}) AND s.type <> 'hnclassic' AND s.type NOT IN ${NEWS} AND ${VISIBLE}
+    WHERE ${ofKind} AND (i.published > ? OR s.type IN ${TIMELESS}) AND s.type NOT IN ('hnclassic', 'search') AND s.type NOT IN ${NEWS} AND ${VISIBLE}
       AND i.id NOT IN (SELECT item_id FROM events WHERE user_id = ? AND type IN ('open','read','hide','less'))
     GROUP BY i.id ORDER BY i.quality DESC, i.published DESC LIMIT 6000`, ...(kind ? [kind] : []), Date.now() - (kind ? 365 : 180) * DAY, userId, userId, userId);
   return rows.map(toItem);
 }
 export async function findAllVisibleItems(db, userId) {
-  const rows = await db.many(`SELECT i.*, ${SOURCE_IDS} FROM items i JOIN item_sources x ON x.item_id = i.id JOIN sources s ON s.id = x.source_id WHERE i.kind <> 'reel' AND s.type NOT IN ${NEWS} AND ${VISIBLE} GROUP BY i.id`, userId, userId);
+  const rows = await db.many(`SELECT i.*, ${SOURCE_IDS} FROM items i JOIN item_sources x ON x.item_id = i.id JOIN sources s ON s.id = x.source_id WHERE i.kind <> 'reel' AND s.type NOT IN ${NEWS} AND s.type <> 'search' AND ${VISIBLE} GROUP BY i.id`, userId, userId);
   return rows.map(toItem);
 }
 // What counts as news: news sites, link sites, and the blogs. DEV posts, papers and the collection don't.
@@ -38,6 +38,19 @@ export async function findNews(db, userId, from, to) {
 /** The titles that link sites carried in a stretch of time. */
 export const findVotedTitles = async (db, from, to) => (await db.many(`SELECT title FROM items i WHERE kind = 'article' AND published > ? AND published <= ?
   AND EXISTS (SELECT 1 FROM item_sources x JOIN sources s ON s.id = x.source_id WHERE x.item_id = i.id AND s.type = 'hnnews')`, from, to)).map((r) => r.title);
+/** Items that might match a search: each word is somewhere in the text, or names a topic of the item. server/search/match-query.js decides which ones do. */
+export async function findItemsWithWords(db, userId, { words, topic }) {
+  const like = (text) => `%${text.replace(/[\\%_]/g, '\\$&')}%`, topicLike = (id) => `%"${id}":%`;
+  const values = [];
+  const hasWord = words.map((w) => {
+    values.push(...Array(4).fill(like(w.text)), ...(w.topic ? [topicLike(w.topic)] : []));
+    return `(${['i.title', 'i.summary', 'i.author', 's.title'].map((column) => `lower(${column}) LIKE ? ESCAPE '\\'`).join(' OR ')}${w.topic ? ' OR i.topics LIKE ?' : ''})`;
+  }).join(' AND ');
+  if (topic) values.push(topicLike(topic));
+  const rows = await db.many(`SELECT i.*, ${SOURCE_IDS} FROM items i JOIN item_sources x ON x.item_id = i.id JOIN sources s ON s.id = x.source_id
+    WHERE (${hasWord}${topic ? ' OR i.topics LIKE ?' : ''}) AND ${VISIBLE} GROUP BY i.id`, ...values, userId, userId);
+  return rows.map(toItem);
+}
 /** Returns the items in the order of the ids. */
 export async function findItems(db, ids) {
   if (!ids.length) return [];
@@ -63,13 +76,15 @@ export async function storeItem(db, item, sourceId) {
   await db.run('INSERT INTO item_sources(item_id, source_id) VALUES(?,?) ON CONFLICT DO NOTHING', id, sourceId);
   return { id, added };
 }
+/** Notes that a search just returned these items, which keeps them for a while. */
+export const markFound = (db, ids) => db.transaction(async (t) => { for (const id of ids) await t.run('UPDATE items SET found = ? WHERE id = ?', Date.now(), id); });
 export const findItemsWithoutImage = (db, limit) => db.many(`SELECT id, url FROM items WHERE image = '' AND image_checked = 0 AND kind = 'article' ORDER BY published DESC LIMIT ?`, limit);
 export const saveItemImage = (db, id, image) => db.run('UPDATE items SET image = ?, image_checked = 1 WHERE id = ?', image, id);
 
 /** Drops old items that nobody touched, so the database stays small. */
 export async function deleteOldItems(db) {
-  await db.run(`DELETE FROM items WHERE published < ? AND id NOT IN (SELECT item_id FROM saved) AND id NOT IN (SELECT item_id FROM events) AND id NOT IN (SELECT item_id FROM notes WHERE item_id IS NOT NULL)
-    AND id NOT IN (SELECT x.item_id FROM item_sources x JOIN sources s ON s.id = x.source_id WHERE s.type = 'hnclassic' OR s.type IN ${TIMELESS})`, Date.now() - 400 * DAY);
+  await db.run(`DELETE FROM items WHERE published < ? AND found < ? AND id NOT IN (SELECT item_id FROM saved) AND id NOT IN (SELECT item_id FROM events) AND id NOT IN (SELECT item_id FROM notes WHERE item_id IS NOT NULL)
+    AND id NOT IN (SELECT x.item_id FROM item_sources x JOIN sources s ON s.id = x.source_id WHERE s.type = 'hnclassic' OR s.type IN ${TIMELESS})`, Date.now() - 400 * DAY, Date.now() - 30 * DAY);
   // The News page looks back two months at most.
   await db.run(`DELETE FROM items WHERE published < ? AND id NOT IN (SELECT item_id FROM saved) AND id NOT IN (SELECT item_id FROM events) AND id NOT IN (SELECT item_id FROM notes WHERE item_id IS NOT NULL)
     AND id NOT IN (SELECT x.item_id FROM item_sources x JOIN sources s ON s.id = x.source_id WHERE s.type NOT IN ${NEWS})`, Date.now() - 70 * DAY);
