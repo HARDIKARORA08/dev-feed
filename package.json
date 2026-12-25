@@ -1,14 +1,17 @@
 {
   "name": "dev-daily",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "A personal tech feed that learns what you like, with notes and a scratchpad.",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning server.js",
-    "dev": "node --disable-warning=ExperimentalWarning --watch server.js",
-    "refresh": "node --disable-warning=ExperimentalWarning src/refresh-cli.js",
-    "test": "node --disable-warning=ExperimentalWarning --test"
+    "start": "node --disable-warning=ExperimentalWarning server/start.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/start.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.js\"",
+    "check-sources": "node --disable-warning=ExperimentalWarning scripts/check-sources.js",
+    "copy-to-postgres": "node --disable-warning=ExperimentalWarning scripts/copy-to-postgres.js"
   }
 }

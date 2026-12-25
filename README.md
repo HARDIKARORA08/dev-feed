@@ -16,7 +16,8 @@ Open http://127.0.0.1:4321, create an account and pick your background. The firs
 | --- | --- |
 | `npm run dev` | Starts the server and restarts it when a file changes |
 | `npm test` | Runs the tests |
-| `npm run refresh` | Reads every source once and lists which ones work |
+| `npm run check-sources` | Reads every source once and lists which ones work |
+| `npm run copy-to-postgres` | Copies your data into a PostgreSQL database |
 
 Settings are environment variables:
 
@@ -25,12 +26,13 @@ Settings are environment variables:
 | `PORT` | `4321` | Port to listen on |
 | `HOST` | `127.0.0.1` | Use `0.0.0.0` to accept other devices |
 | `DB_PATH` | `data/devdaily.db` | The SQLite file with all accounts, notes and items |
+| `DATABASE_URL` | not set | A `postgres://` address. When set, the app uses PostgreSQL instead of SQLite |
 | `ALLOW_SIGNUP` | `true` | Set to `false` to stop new accounts after the first one |
 | `SECURE_COOKIE` | `false` | Set to `true` when the app is served over HTTPS |
 
 ## How the feed is ranked
 
-The code is in `src/recommend.js`. Each item gets a score from these parts:
+The code is in `server/recommendations/rank-items.js`. Each item gets a score from these parts:
 
 | Part | Weight | What it measures |
 | --- | --- | --- |
@@ -41,21 +43,38 @@ The code is in `src/recommend.js`. Each item gets a score from these parts:
 | Popularity | 0.07 | Points or views |
 | Exploration | 0.05 | A small daily shuffle that favours topics it knows little about |
 
-Items you keep scrolling past sink. A last pass spreads out sources and topics. Topics and depth are worked out from words in the title, summary and tags (`src/topics.js`), so there is no model or API key involved.
+Items you keep scrolling past sink. A last pass spreads out sources and topics. Topics and depth are worked out from words in the title, summary and tags (`server/recommendations/detect-topics.js`), so there is no model or API key involved.
 
-## Layout
+## Moving to PostgreSQL
 
-| Path | What is there |
+The app uses SQLite, a relational database in one file. The same SQL runs on PostgreSQL, so moving takes three steps:
+
+1. Run `npm install pg`.
+2. Stop the app, then run `DATABASE_URL=postgres://user:password@host/name npm run copy-to-postgres` with the address of an empty database.
+3. Start the app with the same `DATABASE_URL`.
+
+All SQL is in `server/database/`. To change a table, add a step to the end of `migrations.js`. Both databases apply new steps when the app starts. To run the API tests on PostgreSQL, set `TEST_DATABASE_URL` to a database that may be emptied.
+
+## Where things are
+
+| Folder | What is there |
 | --- | --- |
-| `src/sources.js` | The built-in sources, and one adapter for each kind (RSS, YouTube, Hacker News, DEV, arXiv) |
-| `src/topics.js` | Topics, sign-up presets, topic matching and depth scoring |
-| `src/ingest.js` | Reads the sources every 30 minutes and stores items |
-| `src/recommend.js` | Profile and ranking |
-| `src/app.js` | Web server and API |
-| `public/player.js` | Video players. YouTube is built in, and the `file` provider is the place for your own player |
+| `server/start.js` | Starts everything |
+| `server/routes/` | What each API address does: accounts, feed, notes, sources |
+| `server/database/` | Tables, migrations and all queries |
+| `server/recommendations/` | Topics, depth, ranking and deep dives |
+| `server/sources/` | The list of sources, how each kind is read, and the half-hourly refresh |
+| `server/accounts/` | Passwords and sessions |
+| `client/scripts/pages/` | One file for each page |
+| `client/scripts/components/` | Parts that pages share, such as `content-item.js`, `layout-toggle.js` and `notes-panel.js` |
+| `client/styles/` | Styles. `content-items.css` holds both the list and the tile layout |
+| `scripts/` | Commands you run by hand |
+| `tests/` | Automated tests |
+
+To add your own video player, start with the `file` provider in `client/scripts/components/video-player.js`.
 
 ## Known limits
 
 - Reels are YouTube Shorts. Instagram and TikTok have no public feed to read.
-- The feed is English only (`src/language.js`).
+- The feed is English only (`server/sources/detect-english.js`).
 - Passwords can't be reset yet, because accounts have no email address.
