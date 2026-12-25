@@ -56,5 +56,5 @@ function sourcesSection() {
     add.disabled = false;
   } }, address, add);
   show();
-  return section('Sources', 'Clear a box to leave a source out of your feed.', form, error, list);
+  return section('Sources', 'Clear a box to leave a source out of your feed and news.', form, error, list);
 }

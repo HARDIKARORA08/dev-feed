@@ -31,6 +31,12 @@ function textCover(item, label) {
   return h('span', { class: `text-cover ${hasLongWord ? 'smaller' : ''}`, 'data-group': topic?.group || '' }, text);
 }
 
+/** How much attention a news story got: votes, and the other sites that covered it. */
+function coverage({ votes, alsoOn, moreSites }) {
+  const links = alsoOn.flatMap(({ site, url }, i) => [i ? ', ' : '', h('a', { href: url, target: '_blank', rel: 'noopener' }, site)]);
+  return h('p', { class: 'item-proof' }, votes ? `${votes.toLocaleString('en')} points on Hacker News${links.length ? '. ' : ''}` : '', links.length ? 'Also on ' : '', links, moreSites ? ` and ${moreSites} more` : '');
+}
+
 export function contentItem(item, { canRate = true, onUnsave, coverLabel } = {}) {
   const el = h('article', { class: `item ${item.opened ? 'opened' : ''}`, 'data-id': String(item.id) });
   const playable = canPlay(item);
@@ -54,6 +60,7 @@ export function contentItem(item, { canRate = true, onUnsave, coverLabel } = {})
       item.summary && h('p', { class: 'item-summary' }, item.summary),
       item.quote && h('blockquote', { class: 'item-quote' }, `“${item.quote}”`),
       item.proof && h('p', { class: 'item-proof' }, item.proof),
+      (item.alsoOn?.length > 0 || item.votes > 0) && coverage(item),
       item.why && h('p', { class: 'item-reason' }, h('mark', {}, item.why)),
       h('div', { class: 'item-actions' },
         saveButton(item, { onUnsave }), noteButton(item),

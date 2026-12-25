@@ -1,10 +1,12 @@
 // The built-in sources, and the extra ones that each topic brings.
 import { TOPIC } from '../recommendations/topics.js';
+import { NEWS_SOURCES } from './news-source-list.js';
 
 const rss = (ref, title, depth, ...hints) => ({ type: 'rss', ref, title, depth, hints });
 const yt = (ref, title, depth, ...hints) => ({ type: 'youtube', ref, title, depth, hints });
 
 export const BUILT_IN_SOURCES = [
+  ...NEWS_SOURCES,
   { type: 'collection', ref: 'hacker-news-favourites', title: 'Hacker News favourites', depth: 0.7, hints: [] },
   { type: 'hn', ref: 'front', title: 'Hacker News', depth: 0.5, hints: [] },
   { type: 'hnbest', ref: 'month', title: 'Hacker News: best of the month', depth: 0.6, hints: [] },

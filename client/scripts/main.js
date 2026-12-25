@@ -7,6 +7,7 @@ import { emptyMessage, find, h, icon } from './page-helpers.js';
 import { showBackgroundPage } from './pages/background-page.js';
 import { showDeepDivesPage } from './pages/deep-dives-page.js';
 import { showFeedPage } from './pages/feed-page.js';
+import { showNewsPage } from './pages/news-page.js';
 import { showReelsPage } from './pages/reels-page.js';
 import { showSavedPage } from './pages/saved-page.js';
 import { showSettingsPage } from './pages/settings-page.js';
@@ -15,6 +16,7 @@ import { api, whenSignedOut } from './server-api.js';
 
 const PAGES = {
   feed: { name: 'Feed', show: showFeedPage },
+  news: { name: 'News', show: showNewsPage },
   reels: { name: 'Reels', show: showReelsPage },
   'deep-dives': { name: 'Deep dives', show: showDeepDivesPage },
   saved: { name: 'Saved', show: showSavedPage },

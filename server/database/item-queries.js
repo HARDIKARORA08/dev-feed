@@ -2,6 +2,7 @@ const DAY = 864e5;
 const places = (list) => list.map(() => '?').join(',');
 const splitIds = (text) => String(text || '').split(',').filter(Boolean).map(Number);
 // Sources whose items don't go stale, and may be older than anything else in the feed.
+const NEWS = `('news', 'generalnews', 'hnnews', 'newprojects')`; // Only for the News page.
 const TIMELESS = `('collection')`;
 const SOURCE_IDS = `string_agg(CAST(s.id AS TEXT), ',') AS source_ids`;
 // Shared sources and the person's own, without the ones they turned off. Takes the user id twice.
@@ -16,15 +17,27 @@ const toItem = (row) => ({
 export async function findFeedItems(db, userId, kind) {
   const ofKind = kind ? 'i.kind = ?' : `i.kind <> 'reel'`;
   const rows = await db.many(`SELECT i.*, ${SOURCE_IDS} FROM items i JOIN item_sources x ON x.item_id = i.id JOIN sources s ON s.id = x.source_id
-    WHERE ${ofKind} AND (i.published > ? OR s.type IN ${TIMELESS}) AND s.type <> 'hnclassic' AND ${VISIBLE}
+    WHERE ${ofKind} AND (i.published > ? OR s.type IN ${TIMELESS}) AND s.type <> 'hnclassic' AND s.type NOT IN ${NEWS} AND ${VISIBLE}
       AND i.id NOT IN (SELECT item_id FROM events WHERE user_id = ? AND type IN ('open','read','hide','less'))
     GROUP BY i.id ORDER BY i.quality DESC, i.published DESC LIMIT 6000`, ...(kind ? [kind] : []), Date.now() - (kind ? 365 : 180) * DAY, userId, userId, userId);
   return rows.map(toItem);
 }
 export async function findAllVisibleItems(db, userId) {
-  const rows = await db.many(`SELECT i.*, ${SOURCE_IDS} FROM items i JOIN item_sources x ON x.item_id = i.id JOIN sources s ON s.id = x.source_id WHERE i.kind <> 'reel' AND ${VISIBLE} GROUP BY i.id`, userId, userId);
+  const rows = await db.many(`SELECT i.*, ${SOURCE_IDS} FROM items i JOIN item_sources x ON x.item_id = i.id JOIN sources s ON s.id = x.source_id WHERE i.kind <> 'reel' AND s.type NOT IN ${NEWS} AND ${VISIBLE} GROUP BY i.id`, userId, userId);
   return rows.map(toItem);
 }
+// What counts as news: news sites, link sites, and the blogs. DEV posts, papers and the collection don't.
+const HAS_NEWS = `(s.type IN ${NEWS} OR s.type IN ('hn', 'hnbest', 'hnsearch', 'rss'))`;
+/** Articles from a stretch of time, for the News page. */
+export async function findNews(db, userId, from, to) {
+  const rows = await db.many(`SELECT i.*, ${SOURCE_IDS} FROM items i JOIN item_sources x ON x.item_id = i.id JOIN sources s ON s.id = x.source_id
+    WHERE i.kind = 'article' AND i.published > ? AND i.published <= ? AND ${HAS_NEWS} AND ${VISIBLE}
+      AND i.id NOT IN (SELECT item_id FROM events WHERE user_id = ? AND type IN ('hide','less')) GROUP BY i.id`, from, to, userId, userId, userId);
+  return rows.map(toItem);
+}
+/** The titles that link sites carried in a stretch of time. */
+export const findVotedTitles = async (db, from, to) => (await db.many(`SELECT title FROM items i WHERE kind = 'article' AND published > ? AND published <= ?
+  AND EXISTS (SELECT 1 FROM item_sources x JOIN sources s ON s.id = x.source_id WHERE x.item_id = i.id AND s.type = 'hnnews')`, from, to)).map((r) => r.title);
 /** Returns the items in the order of the ids. */
 export async function findItems(db, ids) {
   if (!ids.length) return [];
@@ -57,6 +70,9 @@ export const saveItemImage = (db, id, image) => db.run('UPDATE items SET image =
 export async function deleteOldItems(db) {
   await db.run(`DELETE FROM items WHERE published < ? AND id NOT IN (SELECT item_id FROM saved) AND id NOT IN (SELECT item_id FROM events) AND id NOT IN (SELECT item_id FROM notes WHERE item_id IS NOT NULL)
     AND id NOT IN (SELECT x.item_id FROM item_sources x JOIN sources s ON s.id = x.source_id WHERE s.type = 'hnclassic' OR s.type IN ${TIMELESS})`, Date.now() - 400 * DAY);
+  // The News page looks back two months at most.
+  await db.run(`DELETE FROM items WHERE published < ? AND id NOT IN (SELECT item_id FROM saved) AND id NOT IN (SELECT item_id FROM events) AND id NOT IN (SELECT item_id FROM notes WHERE item_id IS NOT NULL)
+    AND id NOT IN (SELECT x.item_id FROM item_sources x JOIN sources s ON s.id = x.source_id WHERE s.type NOT IN ${NEWS})`, Date.now() - 70 * DAY);
   await db.run('DELETE FROM seen WHERE at < ?', Date.now() - 90 * DAY);
 }
 

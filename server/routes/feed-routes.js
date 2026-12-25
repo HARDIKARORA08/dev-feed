@@ -1,10 +1,10 @@
 import * as items from '../database/item-queries.js';
-import { findSourceNames } from '../database/source-queries.js';
 import { buildProfile, rankItems } from '../recommendations/rank-items.js';
 import { buildDeepDive } from '../recommendations/deep-dive.js';
 import { withoutRepeats } from '../recommendations/without-repeats.js';
 import { TOPIC } from '../recommendations/topics.js';
 import { ensure } from '../request-checks.js';
+import { itemFormatter } from './item-formatter.js';
 
 const PAGE = 24;
 const KINDS = ['article', 'video', 'reel', 'paper'];
@@ -14,14 +14,6 @@ export function feedRoutes({ db, refresher }) {
   // One saved ranking per person, kind and topic, so that paging stays stable.
   const rankings = new Map();
 
-  /** Loads what every item needs for display, then returns a function that formats one item. */
-  async function itemFormatter(userId) {
-    const names = await findSourceNames(db), saved = new Set(await items.findSavedIds(db, userId));
-    return ({ words, sources, quality, ...item }, extra = {}) => {
-      const source = names.get(sources[0]), site = new URL(item.url).hostname.replace(/^www\./, '');
-      return { ...item, summary: item.summary.slice(0, 280), topics: Object.keys(item.topics), source: !source || source.type.startsWith('hn') || source.type === 'collection' ? (item.videoId && item.author) || site : source.title.replace(/ \(Shorts\)$/, ''), saved: saved.has(item.id), ...extra };
-    };
-  }
   const profileOf = async (user) => buildProfile(JSON.parse(user.prefs), await items.findHistory(db, user.id));
   async function rankFeed(user, kind, topic) {
     let found = await items.findFeedItems(db, user.id, kind);
@@ -43,7 +35,7 @@ export function feedRoutes({ db, refresher }) {
         rankings.set(key, ranking);
         start = 0; // The page drops anything it already shows.
       }
-      const page = ranking.list.slice(start, start + PAGE), why = new Map(page.map((p) => [p.id, p.why])), format = await itemFormatter(user.id);
+      const page = ranking.list.slice(start, start + PAGE), why = new Map(page.map((p) => [p.id, p.why])), format = await itemFormatter(db, user.id);
       return {
         items: (await items.findItems(db, page.map((p) => p.id))).map((i) => format(i, { why: why.get(i.id) })),
         cursor: start + PAGE < ranking.list.length ? `${ranking.stamp}:${start + PAGE}` : null,
@@ -56,11 +48,11 @@ export function feedRoutes({ db, refresher }) {
       const error = await refresher.loadClassics(topic);
       const hidden = await items.findItemIdsWithEvents(db, user.id, ['hide', 'less']), opened = await items.findItemIdsWithEvents(db, user.id, ['open', 'read']);
       const candidates = (await items.findAllVisibleItems(db, user.id)).filter((i) => !hidden.has(i.id));
-      const format = await itemFormatter(user.id);
+      const format = await itemFormatter(db, user.id);
       return { topic, error, stages: buildDeepDive(candidates, topic).map((s) => ({ name: s.name, items: s.items.map((i) => format(i, { opened: opened.has(i.id) })) })) };
     },
     'GET /api/saved': async ({ user }) => {
-      const ids = (await items.findSavedIds(db, user.id)).slice(0, 500), format = await itemFormatter(user.id);
+      const ids = (await items.findSavedIds(db, user.id)).slice(0, 500), format = await itemFormatter(db, user.id);
       return { items: (await items.findItems(db, ids)).map((i) => format(i)) };
     },
     'POST /api/refresh': () => refresher.refresh(true),
