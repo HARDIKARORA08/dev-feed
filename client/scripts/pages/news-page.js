@@ -30,7 +30,7 @@ export function showNewsPage(page) {
   }
 
   function growth({ isNew, times, count }) {
-    return isNew ? `${count} stories, up from none` : `${count} stories, ${times >= 10 ? 'over 10' : times}× the usual`;
+    return isNew ? `${count} stories, newly talked about` : `${count} stories, ${times >= 10 ? 'over 10' : times}× the usual`;
   }
   function showBuzz() {
     buzz.hidden = !news.buzz.length;
