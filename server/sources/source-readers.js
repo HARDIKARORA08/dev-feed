@@ -3,12 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { parseFeed, safeUrl, stripHtml, decode } from './parse-rss.js';
 import { isUnwantedProject } from '../news/is-tech-news.js';
 
-const hnItem = (h) => ({
+export const hnItem = (h) => ({
   url: safeUrl(h.url || `https://news.ycombinator.com/item?id=${h.objectID}`),
   title: decode(h.title || ''), summary: stripHtml(h.story_text || '').slice(0, 600), author: h.author || '',
   published: h.created_at_i * 1000, points: h.points || 0, discuss: `https://news.ycombinator.com/item?id=${h.objectID}`,
 });
-const HN = 'https://hn.algolia.com/api/v1/';
+export const HN = 'https://hn.algolia.com/api/v1/';
+export const paperItem = (i) => ({ ...i, url: i.url.replace(/^http:/, 'https:'), kind: 'paper', tags: [], words: 0, image: '' });
 const COLLECTION = new URL('../collection/', import.meta.url);
 const days = (n) => Math.floor(Date.now() / 1000) - n * 86400;
 // Which stories the News page takes from Hacker News, by age in days and lowest number of points.
@@ -85,6 +86,6 @@ export const sourceReaders = {
   },
   async arxiv(source, download) {
     const f = parseFeed(await download(`https://export.arxiv.org/api/query?search_query=cat:${encodeURIComponent(source.ref)}&sortBy=submittedDate&sortOrder=descending&max_results=25`), 'https://arxiv.org');
-    return { items: f.items.map((i) => ({ ...i, url: i.url.replace(/^http:/, 'https:'), kind: 'paper', tags: [], words: 0, image: '' })) };
+    return { items: f.items.map(paperItem) };
   },
 };

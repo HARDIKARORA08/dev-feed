@@ -40,6 +40,10 @@ export const MIGRATIONS = [
     `UPDATE items SET quality = 0.5 WHERE id IN (SELECT x.item_id FROM item_sources x JOIN sources s ON s.id = x.source_id WHERE s.type IN ('rss', 'youtube', 'shorts'))`,
     `UPDATE sources SET fetched = 0`,
   ],
+  // 4: when a search last returned an item, so that old search results can be cleared out
+  [
+    `ALTER TABLE items ADD COLUMN found BIGINT NOT NULL DEFAULT 0`,
+  ],
 ];
 
 /** All tables, ordered so that each one comes after the tables it refers to. */

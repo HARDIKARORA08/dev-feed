@@ -2,7 +2,7 @@ import { findSavedIds } from '../database/item-queries.js';
 import { findSourceNames } from '../database/source-queries.js';
 
 // For these, the site that published the item says more than the place where it was found.
-const showsSite = (source) => !source || source.type.startsWith('hn') || ['collection', 'newprojects'].includes(source.type);
+const showsSite = (source) => !source || source.type.startsWith('hn') || ['collection', 'newprojects', 'search'].includes(source.type);
 
 /** Loads what every item needs for display, then returns a function that formats one item. */
 export async function itemFormatter(db, userId) {

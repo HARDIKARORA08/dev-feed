@@ -99,3 +99,9 @@
   .buzz ul { display: flex; overflow-x: auto; scroll-snap-type: x proximity; margin-inline: -16px; padding: 2px 16px 6px; scroll-padding: 16px; }
   .buzz li { flex: 0 0 210px; scroll-snap-align: start; }
 }
+
+/* ----- search ----- */
+.search-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 28px; min-height: 36px; }
+.search-summary h2 { font-size: 21px; font-weight: 740; letter-spacing: -.015em; overflow-wrap: anywhere; min-width: 0; }
+.search-summary .hint { flex: 1; min-width: 180px; }
+.search-page .button-group small { font-size: 12px; font-weight: 400; }

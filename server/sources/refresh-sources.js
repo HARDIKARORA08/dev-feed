@@ -8,12 +8,15 @@ import { isAboutTech, isNotNews } from '../news/is-tech-news.js';
 import { isEnglish } from './detect-english.js';
 import { findCoverImage, findFeedLink, parseFeed, safeUrl } from './parse-rss.js';
 import { downloadPage } from './download-page.js';
+import { createLiveSearch } from '../search/live-search.js';
 import * as sources from '../database/source-queries.js';
 import * as items from '../database/item-queries.js';
 import { purgeDeletedNotes } from '../database/note-queries.js';
 
 const HALF_HOUR = 30 * 6e4, DAY = 864e5;
 const LINK_SITES = new Set(['hn', 'hnbest', 'hnvideos', 'hnsearch', 'hnclassic']);
+// Searches bring back the best of all years.
+const ANY_AGE = new Set(['hnclassic', 'search']);
 const NEWS_TYPES = new Set(['news', 'generalnews', 'hnnews', 'newprojects']);
 // These also carry stories that have nothing to do with tech.
 const MIXED_NEWS = new Set(['generalnews', 'hnnews']);
@@ -36,7 +39,7 @@ export function prepareItem(raw, source, now = Date.now()) {
   const title = raw.videoId ? raw.title.replace(/(\s+#[\p{L}\p{N}_]+)+\s*$/u, '') : raw.title;
   if (!raw.topics && !isEnglish(title, raw.summary)) return null;
   const published = Math.min(raw.published || now, now);
-  if (!raw.topics && source.type !== 'hnclassic' && now - published > 400 * DAY) return null;
+  if (!raw.topics && !ANY_AGE.has(source.type) && now - published > 400 * DAY) return null;
   const url = cleanUrl(raw.url);
   const videoId = /^[\w-]{11}$/.test(raw.videoId || '') ? raw.videoId : url.match(/^https:\/\/(?:www\.youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{11})/)?.[1] || null;
   const kind = raw.kind || (videoId ? 'video' : 'article');
@@ -70,12 +73,12 @@ export async function createSourceRefresher(db, { download = downloadPage, log =
   let storing = Promise.resolve();
   function store(source, rawItems) {
     const work = storing.then(() => db.transaction(async (t) => {
-      let added = 0;
+      const stored = [];
       for (const raw of rawItems) {
         const item = prepareItem(raw, source);
-        if (item && (await items.storeItem(t, item, source.id)).added) added++;
+        if (item) stored.push(await items.storeItem(t, item, source.id));
       }
-      return added;
+      return stored;
     }));
     storing = work.catch(() => {});
     return work;
@@ -84,7 +87,7 @@ export async function createSourceRefresher(db, { download = downloadPage, log =
   async function readSource(source) {
     try {
       const result = await sourceReaders[source.type](source, download);
-      const added = await store(source, result.items);
+      const added = (await store(source, result.items)).filter((i) => i.added).length;
       await sources.recordSourceRead(db, source.id);
       return added;
     } catch (e) {
@@ -119,8 +122,17 @@ export async function createSourceRefresher(db, { download = downloadPage, log =
     return { sources: due.length, added };
   }
 
+  // Everything that searches bring in belongs to one source, which the feed leaves out.
+  const searchSource = await sources.addSharedSource(db, { type: 'search', ref: 'live', title: 'Search', depth: 0.6, hints: [] });
+  const liveSearch = createLiveSearch({ download, store: async (rawItems) => {
+    const ids = (await store(searchSource, rawItems)).map((i) => i.id);
+    await items.markFound(db, ids);
+    return ids;
+  } });
+
   let findingImages = null;
   const refresher = {
+    liveSearch,
     /** Reads the sources that are due. Runs one refresh at a time. */
     refresh(force = false) {
       return (running ||= refreshDue(force).finally(() => {
