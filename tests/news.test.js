@@ -58,6 +58,9 @@ test('buzz finds a name that suddenly appears, and ignores what is always there'
   assert.deepEqual(buzz.map((b) => b.name), ['Zorblax']);
   assert.equal(buzz[0].stories.length, 3);
   assert.ok(buzz[0].isNew);
+  // One site that keeps writing about its own product is not buzz.
+  const own = Array.from({ length: 6 }, (_, i) => article(`Notes${i} on running Quuxify at scale${i}`, { url: `https://quuxify.dev/${i}` }));
+  assert.ok(!findBuzz(groupStories([...filler(), ...own]), before, { period: 'week' }).some((b) => /Quuxify/.test(b.name)));
 });
 
 test('the News page: period choice, coverage, and news stays out of the main feed', async (t) => {

@@ -24,8 +24,7 @@ export const NEWS_SOURCES = [
   general('https://www.404media.co/rss/', '404 Media'),
   general('https://spectrum.ieee.org/feeds/feed.rss', 'IEEE Spectrum'),
   tech('https://www.theregister.com/headlines.atom', 'The Register'),
-  tech('https://venturebeat.com/feed/', 'VentureBeat'),
-  tech('https://www.tomshardware.com/feeds/all', 'Tom’s Hardware', 'hardware'),
+  tech('https://www.tomshardware.com/feeds.xml', 'Tom’s Hardware', 'hardware'),
 
   // Developers, infrastructure and open source
   tech('https://thenewstack.io/feed/', 'The New Stack'),

@@ -8,7 +8,14 @@ const MOST_SHOWN = 4;
 const LEAST_GROWTH = 2.5;
 const SAME_FIELD = 0.35; // What a second topic from the same field, such as AI, keeps of its score.
 // Everyday words of the trade, the biggest companies and platforms, and places. They come and go in headlines without being a topic.
-const TOO_GENERAL = new Set([...TOPICS.flatMap((t) => t.weak), 'ai model', 'ai models', 'web browser', 'open source', 'open models', 'source code', 'coding agent', 'rest api', 'app store', 'windows', 'macos', 'ios', 'iphone', 'android', 'linux', 'linux kernel', 'google', 'apple', 'microsoft', 'meta', 'amazon', 'flash', 'ceo', 'eu', 'u.s', 'us', 'uk', 'usa', 'america', 'american', 'europe', 'european', 'china', 'chinese', 'japan', 'japanese', 'india', 'indian', 'germany', 'german', 'france', 'french', 'canada', 'canadian', 'australia', 'russia', 'russian', 'ukraine', 'korea', 'south korea', 'netherlands', 'dutch', 'israel', 'iran', 'taiwan', 'finland', 'spain', 'italy', 'california', 'texas', 'london', 'new york', 'washington', 'christmas', 'january', 'february', 'march', 'april', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']);
+const TOO_GENERAL = new Set([...TOPICS.flatMap((t) => t.weak), 'ai model', 'ai models', 'web browser', 'open source', 'open models', 'source code', 'coding agent', 'rest api', 'app store', 'windows', 'macos', 'ios', 'iphone', 'android', 'linux', 'linux kernel', 'google', 'apple', 'microsoft', 'meta', 'amazon', 'flash', 'gpu', 'gpus', 'cpu', 'cpus', 'ceo', 'eu', 'u.s', 'us', 'uk', 'usa', 'america', 'american', 'europe', 'european', 'china', 'chinese', 'japan', 'japanese', 'india', 'indian', 'germany', 'german', 'france', 'french', 'canada', 'canadian', 'australia', 'russia', 'russian', 'ukraine', 'korea', 'south korea', 'netherlands', 'dutch', 'israel', 'iran', 'taiwan', 'finland', 'spain', 'italy', 'california', 'texas', 'london', 'new york', 'washington', 'christmas', 'january', 'february', 'march', 'april', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']);
+
+/** Several sites have to write about it, and voters have to notice. One site's favourite subject isn't buzz. */
+function isWideTalk(stories, isVoted) {
+  const perSite = {};
+  for (const s of stories) { const site = new URL(s.lead.url).hostname; perSite[site] = (perSite[site] || 0) + 1; }
+  return stories.some(isVoted) && Object.keys(perSite).length > 1 && Math.max(...Object.values(perSite)) <= Math.max(1, stories.length / 2);
+}
 
 /** The topic that most of these stories share, if there is one. */
 function mainTopic(stories) {
@@ -66,6 +73,7 @@ export function findBuzz(stories, before, { period = 'week', isVoted = () => tru
       const fresh = [...t.stories].filter((s) => !used.has(s));
       // Each topic has to bring stories of its own.
       if (fresh.length < FEWEST_STORIES[period] || fresh.length < t.stories.size * 0.6) continue;
+      if (!isWideTalk(fresh, isVoted)) continue;
       const talk = fresh.reduce((sum, s) => sum + 1 + Math.log10(1 + s.points) + 0.5 * (s.sites.length - 1), 0);
       let score = Math.sqrt(talk) * Math.log2(Math.min(t.times, 12)) * (t.size > 1 ? 1.15 : 1);
       if (isFamiliar(fresh)) score *= 0.5; // The ranked list already covers those.
