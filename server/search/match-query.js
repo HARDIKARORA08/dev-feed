@@ -1,6 +1,6 @@
 // Compares what someone typed with the items, and puts the best matches first.
 import { TOPICS } from '../recommendations/topics.js';
-import { matchProfile } from '../recommendations/rank-items.js';
+import { matchProfile } from '../recommendations/match-profile.js';
 
 const DAY = 864e5, MOST_WORDS = 8;
 const LONGEST_ENDING = 3; // "postgres" finds "postgresql", but "java" doesn't find "javascript".

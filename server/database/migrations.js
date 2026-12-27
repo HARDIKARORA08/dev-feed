@@ -44,6 +44,10 @@ export const MIGRATIONS = [
   [
     `ALTER TABLE items ADD COLUMN found BIGINT NOT NULL DEFAULT 0`,
   ],
+  // 5: reads the collection again right away, because it now holds the must-learn items
+  [
+    `UPDATE sources SET fetched = 0 WHERE type = 'collection'`,
+  ],
 ];
 
 /** All tables, ordered so that each one comes after the tables it refers to. */

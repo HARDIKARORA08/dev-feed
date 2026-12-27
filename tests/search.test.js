@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createLiveSearch } from '../server/search/live-search.js';
 import { matchText, parseQuery, rankMatches } from '../server/search/match-query.js';
-import { buildProfile } from '../server/recommendations/rank-items.js';
+import { buildProfile } from '../server/recommendations/match-profile.js';
 import { estimateQuality } from '../server/recommendations/estimate-quality.js';
 import { prepareItem } from '../server/sources/refresh-sources.js';
 

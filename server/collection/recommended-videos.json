@@ -794,5 +794,6 @@
 {"video": "f30PceqQWko", "title": "Don't Forget To Flush by Andrew Kelley", "channel": "TigerBeetle", "topics": ["storage", "systems"], "people": 4, "since": 1755938903, "quality": 0.73, "comment": 45213609, "quote": ""},
 {"video": "iqddnwKF8HQ", "title": "Zig 2026: No-AI Policy, $670K Foundation, Left GitHub & Why Zig Isn’t 1.0 - Andrew Kelley Explains", "channel": "JetBrains", "topics": ["compilers"], "people": 10, "since": 1780144997, "quality": 0.73, "comment": 48729039, "quote": ""},
 {"video": "zwi5b5xSsKA", "title": "State of the (Tagged) Union Address by Andrew Kelley", "channel": "TigerBeetle", "topics": ["compilers"], "people": 5, "since": 1790978042, "quality": 0.73, "comment": 49939109, "quote": ""},
-{"video": "uA0Z7_4J7u8", "title": "Succinct Data Structures", "channel": "Edward Kmett", "topics": ["algorithms"], "people": 3, "since": 1495788787, "quality": 0.66, "comment": 17080084, "quote": ""}
+{"video": "uA0Z7_4J7u8", "title": "Succinct Data Structures", "channel": "Edward Kmett", "topics": ["algorithms"], "people": 3, "since": 1495788787, "quality": 0.66, "comment": 17080084, "quote": ""},
+{"video": "WDIkqP4JbkE", "title": "code::dive conference 2014 - Scott Meyers: Cpu Caches and Why You Care", "channel": "NOKIA Technology Center Wrocław", "topics": ["performance", "hardware"], "people": 6, "since": 1522806299, "quality": 0.75, "comment": 35738297, "quote": "Scott Meyers had a very good talk which contained this information."}
 ]

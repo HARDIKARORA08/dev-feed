@@ -25,7 +25,7 @@ export function detectTopics(title, summary = '', tags = [], hints = []) {
 }
 
 const DEEP = /(?<![\p{L}])(internals?|deep[- ]dive|under the hood|how we (?:built|scaled|migrated|reduced|made|run|use)|from scratch|post-?mortem|root cause|implement(?:ing|ation)|architecture|benchmark(?:s|ing)?|formal(?:ly)?|verification|lessons (?:learned|from)|in[- ]depth|explained|anatomy|design of|building an?|trade-?offs?|debugging|reverse engineering|lecture|paper|proof|optimi[sz](?:ing|ation)|theory)(?![\p{L}])/giu;
-const SHALLOW = /(?<![\p{L}])(top \d+|\d+ (?:best|tips|tools|ways|reasons|things|tricks|projects|websites)|beginners?|getting started|cheat ?sheet|in \d+ (?:minutes|seconds|min)|you should know|you need to know|must[- ]know|announc(?:ing|ement)|now available|sponsored|giveaway|hello world|roadmap|quick tip|disruption|degraded|roundup|weekly|changelog)(?![\p{L}])/giu;
+const SHALLOW = /(?<![\p{L}])(top \d+|\d+ (?:best|tips|tools|ways|reasons|things|tricks|projects|websites)|beginners?|getting started|cheat ?sheet|in \d+ (?:minutes|seconds|min)|you should know|you need to know|must[- ]know|announc(?:ing|ement)|now available|sponsored|giveaway|hello world|roadmap|quick tip|disruption|degraded|roundup|weekly|changelog|podcast|office hours|release party)(?![\p{L}])/giu;
 
 /** Estimates how deep an item goes, from 0 (a quick tip) to 1 (a paper or an internals write-up). */
 export function estimateDepth({ kind, title, summary = '', minutes = 0, sourceDepth = 0.5 }) {
