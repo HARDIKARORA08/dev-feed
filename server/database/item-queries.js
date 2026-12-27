@@ -106,6 +106,7 @@ export async function findHistory(db, userId) {
   return rows.map((e) => ({ type: e.type, at: e.at, topics: JSON.parse(e.topics), words: JSON.parse(e.terms), sources: splitIds(e.source_ids) }));
 }
 export const findItemIdsWithEvents = async (db, userId, types) => new Set((await db.many(`SELECT DISTINCT item_id FROM events WHERE user_id = ? AND type IN (${places(types)})`, userId, ...types)).map((r) => r.item_id));
+export const findUrlsWithEvents = async (db, userId, types) => (await db.many(`SELECT url FROM items WHERE id IN (SELECT item_id FROM events WHERE user_id = ? AND type IN (${places(types)}))`, userId, ...types)).map((r) => r.url);
 
 export const countSeen = async (db, userId) => new Map((await db.many('SELECT item_id, n FROM seen WHERE user_id = ?', userId)).map((r) => [r.item_id, r.n]));
 export const markSeen = (db, userId, itemId) => db.run('INSERT INTO seen(user_id, item_id, n, at) VALUES(?,?,1,?) ON CONFLICT(user_id, item_id) DO UPDATE SET n = seen.n + 1, at = excluded.at', userId, itemId, Date.now());

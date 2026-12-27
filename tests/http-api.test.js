@@ -93,6 +93,21 @@ test('feed: favourites from the collection take turns with new items, and say wh
   assert.equal(await count(), before);
 });
 
+test('must-learn: a subject you opened is covered, and the list can be asked for by itself', async (t) => {
+  const s = await setup({ withCollection: true }); t.after(s.done);
+  const a = s.client(); await join(a, 'ana');
+  const first = await a('GET', '/api/feed?only=must-learn');
+  assert.ok(first.items.length === 24 && first.items.every((i) => i.why.startsWith('Must learn: ')));
+  assert.equal(first.progress.covered, 0);
+  await a('POST', `/api/items/${first.items[0].id}/event`, { type: 'open' });
+  const second = await a('GET', '/api/feed?only=must-learn');
+  assert.equal(second.progress.covered, 1);
+  assert.equal(second.progress.total, first.progress.total);
+  assert.ok(!second.items.some((i) => i.why === first.items[0].why));
+  const fresh = await a('GET', '/api/feed?only=new');
+  assert.ok(fresh.items.length && fresh.items.every((i) => !i.proof));
+});
+
 test('the layout choice is remembered and survives a change of topics', async (t) => {
   const s = await setup(); t.after(s.done);
   const a = s.client(); await join(a, 'ana');

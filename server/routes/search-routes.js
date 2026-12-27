@@ -1,7 +1,7 @@
 import * as items from '../database/item-queries.js';
 import { findSourceNames } from '../database/source-queries.js';
 import { findUser, savePreferences } from '../database/user-queries.js';
-import { buildProfile } from '../recommendations/rank-items.js';
+import { buildProfile } from '../recommendations/match-profile.js';
 import { TOPIC } from '../recommendations/topics.js';
 import { withoutRepeats } from '../recommendations/without-repeats.js';
 import { parseQuery, rankMatches } from '../search/match-query.js';

@@ -4,10 +4,13 @@ import { TOPICS } from '../server/recommendations/topics.js';
 import { detectTopics, estimateDepth, distinctiveWords } from '../server/recommendations/detect-topics.js';
 import { parseFeed, findFeedLink, findCoverImage, stripHtml } from '../server/sources/parse-rss.js';
 import { isEnglish } from '../server/sources/detect-english.js';
-import { buildProfile, rankItems, scoreItem } from '../server/recommendations/rank-items.js';
+import { buildProfile } from '../server/recommendations/match-profile.js';
+import { countCovered, MUST_LEARN } from '../server/recommendations/must-learn.js';
+import { rankItems, scoreItem } from '../server/recommendations/rank-items.js';
 import { estimateQuality, MIN_QUALITY } from '../server/recommendations/estimate-quality.js';
 import { sourceReaders } from '../server/sources/source-readers.js';
-import { cleanUrl, prepareItem } from '../server/sources/refresh-sources.js';
+import { cleanUrl } from '../server/sources/clean-url.js';
+import { prepareItem } from '../server/sources/refresh-sources.js';
 import { isPrivate } from '../server/sources/download-page.js';
 
 const now = Date.now(), DAY = 864e5;
@@ -118,6 +121,53 @@ test('the collection is well formed', async () => {
   const ready = items.map((i) => prepareItem(i, { type: 'collection', depth: 0.7, hints: '[]' }));
   assert.ok(ready.every((i) => i && i.proof && i.quality >= 0.5 && i.quality <= 1 && Object.keys(i.topics).length && Object.keys(i.topics).every((t) => TOPICS.some((x) => x.id === t))));
   assert.equal(new Set(ready.map((i) => i.url)).size, ready.length);
+});
+
+test('the must-learn list is well formed, and all of it is in the collection', async () => {
+  const stored = new Set((await sourceReaders.collection()).items.map((i) => cleanUrl(i.url))), urls = MUST_LEARN.flatMap((s) => s.items.map(cleanUrl));
+  assert.deepEqual(urls.filter((u) => !stored.has(u)), []);
+  assert.equal(new Set(urls).size, urls.length);
+  assert.equal(new Set(MUST_LEARN.map((s) => s.id)).size, MUST_LEARN.length);
+  assert.ok(MUST_LEARN.every((s) => s.items.length && [1, 2, 3].includes(s.level) && s.topics.every((t) => TOPICS.some((x) => x.id === t))));
+});
+
+const [memory, git] = ['memory', 'git'].map((id) => MUST_LEARN.find((s) => s.id === id));
+const lesson = (url, o = {}) => item('A classic', { url: cleanUrl(url), quality: 0.9, proof: 'Shared by 40 people', ...o });
+
+test('must-learn shows one item for each subject, and drops subjects you are done with', () => {
+  const p = buildProfile({ know: ['java'], learn: [] }, []);
+  const best = lesson(memory.items[0], { quality: 0.95 }), other = lesson(memory.items[1], { quality: 0.6 }), next = lesson(git.items[0]);
+  const list = (doneUrls) => rankItems([best, other, next], p, { now, only: 'must-learn', doneUrls }).map((r) => r.item);
+  assert.deepEqual(new Set(list([])), new Set([best, next]));
+  assert.deepEqual(list([best.url]), [next]);
+  assert.equal(countCovered(p, [best.url, other.url]).covered, 1);
+});
+
+test('a subject from one field is only for people who picked that field', () => {
+  const css = lesson(MUST_LEARN.find((s) => s.id === 'css-layout').items[0]);
+  const list = (prefs, o) => rankItems([css], buildProfile(prefs, []), { now, only: 'must-learn', ...o }).length;
+  assert.equal(list({ know: ['java'] }), 0);
+  assert.equal(list({ know: ['java'] }, { anyTopic: true }), 1);
+  assert.equal(list({ learn: ['web'] }), 1);
+});
+
+test('your picks, must-learn and new take turns', () => {
+  const p = buildProfile({ know: ['java'], learn: [] }, []);
+  const classics = Array.from({ length: 4 }, (_, i) => item(`JVM classic ${i}`, { proof: 'x', quality: 0.95, published: now - 2000 * DAY }));
+  const lessons = MUST_LEARN.filter((s) => s.everyone).slice(0, 4).map((s) => lesson(s.items[0])), fresh = Array.from({ length: 4 }, (_, i) => item(`Java story ${i}`));
+  const out = rankItems([...fresh, ...lessons, ...classics], p, { now }).slice(0, 9);
+  out.forEach((r, i) => { if (i % 3 === 1) assert.match(r.why, /^Must learn: /); if (i % 3 === 2) assert.match(r.why, /^New in Java/); });
+  assert.equal(new Set(out.map((r) => r.item.id)).size, 9);
+});
+
+test('a name from the headlines moves up in New, once', () => {
+  const p = buildProfile({ know: ['java'], learn: [] }, []);
+  const items = [item('Java records'), item('Post-quantum cryptography arrives', { quality: 0.8 }), item('More on post-quantum cryptography', { quality: 0.7 }), item('My garden', { published: now - 40 * DAY })];
+  const out = rankItems(items, p, { now, only: 'new', headlines: ['Post-quantum cryptography'] });
+  assert.equal(out.length, 3);
+  assert.equal(out.filter((r) => /headlines/.test(r.why)).length, 1);
+  assert.match(out.find((r) => r.item === items[1]).why, /Post-quantum cryptography/);
+  assert.ok(out.find((r) => r.item === items[1]).score > rankItems(items, p, { now, only: 'new' }).find((r) => r.item === items[1]).score + 0.2);
 });
 
 test('items shown many times without a click sink', () => {

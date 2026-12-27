@@ -5,6 +5,7 @@ import { detectTopics, estimateDepth, distinctiveWords } from '../recommendation
 import { estimateQuality } from '../recommendations/estimate-quality.js';
 import { TOPIC } from '../recommendations/topics.js';
 import { isAboutTech, isNotNews } from '../news/is-tech-news.js';
+import { cleanUrl } from './clean-url.js';
 import { isEnglish } from './detect-english.js';
 import { findCoverImage, findFeedLink, parseFeed, safeUrl } from './parse-rss.js';
 import { downloadPage } from './download-page.js';
@@ -23,15 +24,6 @@ const MIXED_NEWS = new Set(['generalnews', 'hnnews']);
 // The collection only changes with the app, and the month before last month hardly changes at all.
 const readsOnceADay = (s) => s.type === 'collection' || (s.type === 'hnnews' && s.ref === 'before');
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
-
-/** Gives every form of the same address one spelling. */
-export function cleanUrl(url) {
-  const u = new URL(url);
-  u.hash = '';
-  for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|gclid|ref$|source$|mc_)/i.test(k)) u.searchParams.delete(k);
-  if (/^(www\.|m\.)?youtube\.com$/.test(u.hostname) && u.pathname === '/watch') return `https://www.youtube.com/watch?v=${u.searchParams.get('v')}`;
-  return u.href.replace(/\/$/, '');
-}
 
 /** Turns what a reader returned into an item to store, or null if it doesn't belong in the feed. */
 export function prepareItem(raw, source, now = Date.now()) {

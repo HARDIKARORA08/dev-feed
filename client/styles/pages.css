@@ -17,6 +17,10 @@
 .depth-slider output { grid-area: 1 / 2; color: var(--soft-ink); font-size: 14px; }
 .depth-slider input { grid-column: 1 / -1; width: 100%; accent-color: var(--ink); height: 28px; }
 
+/* ----- feed ----- */
+.feed-progress { padding: 10px 0 14px; }
+.feed-progress:empty { display: none; }
+
 /* ----- deep dives ----- */
 .topic-links { padding: 16px 0 0; }
 .topic-links select { height: 36px; font-size: 14px; max-width: 170px; }

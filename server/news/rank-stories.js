@@ -1,5 +1,6 @@
 // Orders the news for one person: what matters to them first, but the biggest stories always get through.
-import { diversify, matchProfile, wordRarity } from '../recommendations/rank-items.js';
+import { matchProfile, wordRarity } from '../recommendations/match-profile.js';
+import { takeTurns } from '../recommendations/rank-items.js';
 import { TOPIC } from '../recommendations/topics.js';
 
 const DAY = 864e5;
@@ -28,10 +29,10 @@ export function rankStories(stories, profile, period, { now = Date.now(), limit 
     let score = WEIGHT.relevance * relevance + WEIGHT.importance * size + WEIGHT.behaviour * behaviour + WEIGHT.fresh * fresh;
     // Other subjects have to be big news to compete with your own.
     if (relevance < 0.2 && behaviour < 0.1) score *= 0.55 + 0.45 * size;
-    // `diversify` compares the first source and the kind.
+    // `takeTurns` compares the first source and the kind.
     return { item: { id: story.lead.id, kind: 'article', sources: [story.sites[0]] }, story, best, score, why: reason(story, profile, { relevance, best, topWord, isBiggest: size >= biggest, period }) };
   });
-  return diversify(scored, limit).map(({ story, why, score }) => ({ story, why, score }));
+  return takeTurns([scored], limit).map(({ story, why, score }) => ({ story, why, score }));
 }
 
 const SPAN = { day: 'today', week: 'this week', month: 'this month' };

@@ -32,7 +32,15 @@ Settings are environment variables:
 
 ## How the feed is ranked
 
-The code is in `server/recommendations/rank-items.js`. Each item gets a score from these parts:
+The feed takes turns between three lists, so each fills a third of the places:
+
+1. **For you.** What fits you best, from any year.
+2. **Must learn.** The base topics that every developer should know, such as TCP/IP, hash tables and database indexes. `server/collection/must-learn.json` lists 106 of them. Most are for everyone, and the rest only show up when you picked their field. The feed shows the best article or video for each. Once you open it, or ask for less of it, that topic is covered and the next one takes its place.
+3. **New.** What came out in the last 30 days. Names that are suddenly in the headlines, found by the News page, move one item each to the front, even outside your topics.
+
+Must learn and New are also filters above the feed. When a list runs out, the others fill its places. The code is in `server/recommendations/`: `rank-items.js` and `must-learn.js`.
+
+For you and New score each item on these parts. New gives more weight to quality and freshness, and less to behaviour:
 
 | Part | Weight | What it measures |
 | --- | --- | --- |
@@ -45,7 +53,7 @@ The code is in `server/recommendations/rank-items.js`. Each item gets a score fr
 
 **Quality** (`estimate-quality.js`) comes from votes on Hacker News, reactions on DEV, or the source itself for blogs and channels that were picked by hand. Items below a minimum stay out of the feed. That holds back most DEV posts and all new arXiv papers, which still show under Papers.
 
-**The collection** (`server/collection/`) holds about 1,600 videos and articles that Hacker News kept coming back to over the years. They fill two of every three places, and something new takes the third. You can turn the collection off in Settings, like any other source.
+**The collection** (`server/collection/`) holds about 1,750 videos and articles that Hacker News kept coming back to over the years. The must-learn items are part of it. You can turn the collection off in Settings, like any other source, and the must-learn list goes with it.
 
 Items you keep scrolling past sink. A last pass spreads out sources and topics. Topics and depth are worked out from words in the title, summary and tags (`server/recommendations/detect-topics.js`), so there is no model or API key involved while the app runs.
 

@@ -6,7 +6,7 @@ import { findBuzz } from '../server/news/find-buzz.js';
 import { groupStories } from '../server/news/group-stories.js';
 import { isAboutTech, isNotNews } from '../server/news/is-tech-news.js';
 import { rankStories } from '../server/news/rank-stories.js';
-import { buildProfile } from '../server/recommendations/rank-items.js';
+import { buildProfile } from '../server/recommendations/match-profile.js';
 import { detectTopics, distinctiveWords } from '../server/recommendations/detect-topics.js';
 import { createSourceRefresher } from '../server/sources/refresh-sources.js';
 import { createHttpServer } from '../server/http-server.js';

@@ -1,5 +1,8 @@
 import * as items from '../database/item-queries.js';
-import { buildProfile, rankItems } from '../recommendations/rank-items.js';
+import { createNewsReader } from '../news/news-reader.js';
+import { buildProfile } from '../recommendations/match-profile.js';
+import { rankItems } from '../recommendations/rank-items.js';
+import { countCovered } from '../recommendations/must-learn.js';
 import { buildDeepDive } from '../recommendations/deep-dive.js';
 import { withoutRepeats } from '../recommendations/without-repeats.js';
 import { TOPIC } from '../recommendations/topics.js';
@@ -8,30 +11,40 @@ import { itemFormatter } from './item-formatter.js';
 
 const PAGE = 24;
 const KINDS = ['article', 'video', 'reel', 'paper'];
+const LISTS = ['must-learn', 'new'];
+const DONE = ['open', 'read', 'hide', 'less'];
 const RATINGS = ['open', 'read', 'bounce', 'more', 'less', 'hide'];
 
 export function feedRoutes({ db, refresher }) {
-  // One saved ranking per person, kind and topic, so that paging stays stable.
+  const newsReader = createNewsReader(db);
+  // One saved ranking per person, kind, list and topic, so that paging stays stable.
   const rankings = new Map();
 
   const profileOf = async (user) => buildProfile(JSON.parse(user.prefs), await items.findHistory(db, user.id));
-  async function rankFeed(user, kind, topic) {
+  async function rankFeed(user, { kind, only, topic }) {
     let found = await items.findFeedItems(db, user.id, kind);
     if (topic) found = found.filter((i) => i.topics[topic]);
-    // New research papers have no track record yet, so their own filter shows them all.
-    return rankItems(withoutRepeats(found), await profileOf(user), { minQuality: kind === 'paper' || kind === 'reel' ? 0 : undefined, seen: await items.countSeen(db, user.id) }).map(({ item, why }) => ({ id: item.id, why }));
+    return rankItems(withoutRepeats(found), await profileOf(user), {
+      only, anyTopic: !!topic,
+      // New research papers have no track record yet, so their own filter shows them all.
+      minQuality: kind === 'paper' || kind === 'reel' ? 0 : undefined,
+      seen: await items.countSeen(db, user.id),
+      doneUrls: await items.findUrlsWithEvents(db, user.id, DONE),
+      headlines: only === 'must-learn' ? [] : (await newsReader.findBuzz(user.id, 'month')).map((b) => b.name),
+    }).map(({ item, why }) => ({ id: item.id, why }));
   }
   const requireItem = async (user, id) => ensure(await items.canSeeItem(db, user.id, id), 'That item no longer exists.', 404);
 
   return {
     'GET /api/feed': async ({ user, query }) => {
       const kind = KINDS.includes(query.get('kind')) ? query.get('kind') : '';
+      const only = LISTS.includes(query.get('only')) ? query.get('only') : '';
       const topic = TOPIC.has(query.get('topic')) ? query.get('topic') : '';
-      const key = `${user.id}|${kind}|${topic}`, [stamp, offset] = (query.get('cursor') || '').split(':').map(Number);
+      const key = `${user.id}|${kind}|${only}|${topic}`, [stamp, offset] = (query.get('cursor') || '').split(':').map(Number);
       let ranking = rankings.get(key), start = offset || 0;
       if (!ranking || !stamp || ranking.stamp !== stamp) {
         if (rankings.size > 500) rankings.clear();
-        ranking = { stamp: Date.now(), list: await rankFeed(user, kind, topic) };
+        ranking = { stamp: Date.now(), list: await rankFeed(user, { kind, only, topic }) };
         rankings.set(key, ranking);
         start = 0; // The page drops anything it already shows.
       }
@@ -39,6 +52,7 @@ export function feedRoutes({ db, refresher }) {
       return {
         items: (await items.findItems(db, page.map((p) => p.id))).map((i) => format(i, { why: why.get(i.id) })),
         cursor: start + PAGE < ranking.list.length ? `${ranking.stamp}:${start + PAGE}` : null,
+        progress: only === 'must-learn' && !topic ? countCovered(await profileOf(user), await items.findUrlsWithEvents(db, user.id, DONE)) : undefined,
         refreshing: refresher.isRefreshing(),
       };
     },

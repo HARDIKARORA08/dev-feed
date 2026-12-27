@@ -2,7 +2,7 @@
 export const state = {
   account: null, // {username, prefs: {know, learn, depth, layout, recentSearches}}
   meta: null, // {topics, presets, signup}
-  feedFilter: { kind: '', topic: '' },
+  feedFilter: { kind: '', only: '', topic: '' },
   searchFilter: { query: '', kind: '', sort: 'best' },
 };
 export const findTopic = (id) => state.meta.topics.find((t) => t.id === id);
