@@ -13,6 +13,20 @@
 .item-actions .icon { width: 16px; height: 16px; }
 .item-actions [aria-pressed=true] { color: var(--ink); }
 .item-actions [aria-pressed=true] .icon { fill: currentColor; }
+/* The panel that shows which item the pointer or the keyboard is on. It takes its tint from the picture. */
+.item { position: relative; isolation: isolate; }
+.item-highlight { position: absolute; z-index: -1; inset: 0 -20px; overflow: hidden; background: var(--highlight); opacity: 0; transition: opacity .15s; pointer-events: none; }
+/* Blurred while small and then blown up, so that the whole panel is close to one colour. */
+.item-highlight img { position: absolute; inset: 0; margin: auto; width: 100px; height: 100px; object-fit: cover; transform: scale(30); filter: blur(30px) saturate(1.4); opacity: .22; }
+@media (hover: hover) {
+  .item:hover { --soft-ink: var(--strong-soft-ink); }
+  .item:hover .item-highlight { opacity: 1; }
+  .item:hover .text-cover { background: var(--page); }
+}
+.item:has(:focus-visible) { --soft-ink: var(--strong-soft-ink); }
+.item:has(:focus-visible) .item-highlight { opacity: 1; }
+.item:has(:focus-visible) .text-cover { background: var(--page); }
+.item .item-actions :is(button, .button):hover { background: color-mix(in srgb, var(--ink) 12%, transparent); }
 mark { background: none; color: inherit; }
 .item-cover { position: relative; display: block; text-decoration: none; overflow: hidden; background: var(--tint); }
 .item-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -46,6 +60,7 @@ mark { background: none; color: inherit; }
 .notes-open .item-text { column-gap: 28px; }
 .notes-open .item-cover { width: 170px; }
 @media (max-width: 760px) {
+  .item-highlight { inset-inline: -12px; }
   .item, .notes-open .item { gap: 14px; flex-direction: column; padding: 20px 0 12px; }
   .item-text { display: block; }
   .item-text > .item-details { flex-direction: row; align-items: center; gap: 2px 14px; }
@@ -60,6 +75,7 @@ mark { background: none; color: inherit; }
   --smallest-tile: 270px;
   &.loading { grid-column: 1 / -1; padding: 0; }
   .item { flex-flow: column nowrap; gap: 0; padding: 0; border: 0; }
+  .item-highlight { inset: -12px; }
   .item-cover, .item-cover.without-image { display: block; order: -1; width: 100%; aspect-ratio: 16 / 9; }
   .item-text { flex: 1; display: flex; flex-direction: column; padding-top: 12px; }
   .item h2 { order: 1; margin: 0; font-size: 16.5px; line-height: 1.3; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -81,7 +97,7 @@ mark { background: none; color: inherit; }
 }
 @media (max-width: 1000px) { [data-layout=tiles] .items { --smallest-tile: 200px; gap: 28px 24px; } }
 /* On a phone, two tiles side by side. */
-@media (max-width: 760px) { [data-layout=tiles] .items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; } }
+@media (max-width: 760px) { [data-layout=tiles] .items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; .item-highlight { inset: -6px; } } }
 /* Covers for items without a picture: the topic on a grey that belongs to its group. */
 .text-cover { --cover: light-dark(#ededed, #262626); display: block; height: 100%; padding: 12px 14px; background: var(--cover); font-size: 22px; line-height: 1.1; letter-spacing: -.03em; overflow-wrap: anywhere; }
 .text-cover.smaller { font-size: 17px; }

@@ -56,6 +56,12 @@ export function contentItem(item, { canRate = true, onUnsave, coverLabel } = {})
   const picture = item.image && h('img', { src: item.image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: () => { picture.replaceWith(textCover(item, coverLabel)); cover.classList.add('without-image'); } });
   cover.prepend(picture || textCover(item, coverLabel));
 
+  // Lights up behind the item under the pointer. A blurred copy of the picture tints it, and is only made when it's needed.
+  const highlight = h('span', { class: 'item-highlight', 'aria-hidden': 'true' });
+  el.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'touch' && !highlight.firstChild && picture?.isConnected && picture.naturalWidth) highlight.append(picture.cloneNode());
+  });
+
   const hide = () => { el.hidden = true; }, unhide = () => { el.hidden = false; };
   el.append(
     h('div', { class: 'item-text' },
@@ -70,6 +76,6 @@ export function contentItem(item, { canRate = true, onUnsave, coverLabel } = {})
         saveButton(item, { onUnsave }), noteButton(item),
         canRate && rateButton(item, 'more', { onUndo: unhide }), canRate && rateButton(item, 'less', { onRated: hide, onUndo: unhide }),
         item.discuss && item.discuss !== item.url && h('a', { class: 'button', href: item.discuss, target: '_blank', rel: 'noopener', title: 'Discussion' }, icon('discussion'), h('span', { class: 'label' }, 'Discussion')))),
-    cover);
+    cover, highlight);
   return el;
 }

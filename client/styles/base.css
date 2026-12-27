@@ -9,6 +9,9 @@
   --line: light-dark(#dcdcdc, #3a3a3a);
   --ink: light-dark(#0d0d0d, #f4f4f4);
   --soft-ink: light-dark(#636363, #a3a3a3);
+  /* Behind the item under the pointer, and the soft ink that stays readable on it. */
+  --highlight: light-dark(#f0f0f0, #222222);
+  --strong-soft-ink: light-dark(#404040, #c6c6c6);
   --error: light-dark(#b3261e, #ff9a90);
   --navigation-height: 52px;
   --top-bar-height: 60px;
